@@ -89,13 +89,27 @@ const toggleHighlight = async (field: HighlightField, value: boolean) => {
 type KpiIndex = 1 | 2 | 3;
 const KPI_INDEXES: KpiIndex[] = [1, 2, 3];
 
+/** 保存に失敗したとき、API のエラーメッセージ（検証エラー等）をトーストで出す */
+const toastSaveError = (title: string, e: unknown) => {
+  const message = (e as { data?: { message?: string[] | string } }).data?.message;
+  toast.add({
+    title,
+    description: Array.isArray(message) ? message.join('\n') : message,
+    color: 'error',
+  });
+};
+
 const toggleMetric = async (
   field: 'kpi1Enabled' | 'kpi2Enabled' | 'kpi3Enabled' | 'effortEnabled',
   value: boolean,
 ) => {
   if (!project.value) return;
-  await apiUpdateProject(api, projectId.value, { [field]: value });
-  await refreshProjects();
+  try {
+    await apiUpdateProject(api, projectId.value, { [field]: value });
+    await refreshProjects();
+  } catch (e) {
+    toastSaveError('KPI・工数の設定を保存できませんでした', e);
+  }
 };
 
 // KPI 名は入力中の値を手元に持ち、フォーカスが外れたとき / Enter で保存する
@@ -117,12 +131,7 @@ const saveKpiLabel = async (n: KpiIndex) => {
     await apiUpdateProject(api, projectId.value, { [`kpi${n}Label`]: next });
     await refreshProjects();
   } catch (e) {
-    const message = (e as { data?: { message?: string[] | string } }).data?.message;
-    toast.add({
-      title: 'KPI の名前を保存できませんでした',
-      description: Array.isArray(message) ? message.join('\n') : message,
-      color: 'error',
-    });
+    toastSaveError('KPI の名前を保存できませんでした', e);
   }
 };
 

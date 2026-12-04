@@ -20,7 +20,7 @@ import { TaskFilterDto } from './dto/task-filter.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { buildTaskChanges, TaskChangeLabels, TaskFieldSnapshot } from './task-audit';
 import { TaskFlag } from './task-flag.entity';
-import { pickTaskMetrics } from './task-metrics';
+import { pickTaskMetrics, TASK_METRIC_FIELDS } from './task-metrics';
 import { TaskTag } from './task-tag.entity';
 import { Task, TaskLink } from './task.entity';
 
@@ -617,11 +617,7 @@ export class TasksService {
       plannedStartDate: dto.plannedStartDate ?? null,
       plannedCompletionDate: dto.plannedCompletionDate ?? null,
       plannedReleaseDate: dto.plannedReleaseDate ?? null,
-      kpi1: dto.kpi1 ?? null,
-      kpi2: dto.kpi2 ?? null,
-      kpi3: dto.kpi3 ?? null,
-      plannedEffort: dto.plannedEffort ?? null,
-      actualEffort: dto.actualEffort ?? null,
+      ...Object.fromEntries(TASK_METRIC_FIELDS.map((f) => [f, dto[f] ?? null])),
       completedAt,
       // 新規作成時は初期ステータスの設定 = 最初のステータス変更とみなす
       statusChangedAt: new Date(),

@@ -34,7 +34,7 @@ import {
   enabledTaskMetrics,
   formatTaskMetric,
   TASK_METRIC_FIELDS,
-  taskMetricLabel,
+  taskMetricLabelMap,
   type TaskMetricField,
 } from '~/utils/task-metrics';
 
@@ -113,6 +113,14 @@ useProjectEvents(currentProjectId, {
   'views.changed': () => void refreshSavedViews(),
 });
 const currentProject = computed(() => projects.value.find((p) => p.id === currentProjectId.value));
+// KPI・工数の列名（KPI 名はプロジェクト設定で変わる）。見出し・セル・表示列メニューで共有する
+const metricLabels = computed(() => taskMetricLabelMap(currentProject.value));
+
+// プロジェクトで「使わない」にしている KPI・工数の列（表示列・並び替えの対象から外す）
+const disabledMetricColumns = computed<Set<string>>(() => {
+  const enabled = new Set<string>(enabledTaskMetrics(currentProject.value).map((m) => m.field));
+  return new Set(TASK_METRIC_FIELDS.filter((f) => !enabled.has(f)));
+});
 
 const currentMemberId = computed<string | null>(() => {
   const userId = currentUserId.value;
@@ -548,11 +556,10 @@ const displayRows = computed<Task[]>(() => {
       plannedCompletionDate: parent?.plannedCompletionDate ?? null,
       plannedReleaseDate: parent?.plannedReleaseDate ?? null,
       // KPI・工数も日付と同じく親の値（並び替えで親の位置に子がまとまる。セルには出さない）
-      kpi1: parent?.kpi1 ?? null,
-      kpi2: parent?.kpi2 ?? null,
-      kpi3: parent?.kpi3 ?? null,
-      plannedEffort: parent?.plannedEffort ?? null,
-      actualEffort: parent?.actualEffort ?? null,
+      ...(Object.fromEntries(TASK_METRIC_FIELDS.map((f) => [f, parent?.[f] ?? null])) as Pick<
+        Task,
+        TaskMetricField
+      >),
       completedAt: parent?.completedAt ?? null,
       statusChangedAt: parent?.statusChangedAt ?? s.updatedAt,
       tagCodes: [],
@@ -604,6 +611,8 @@ const sorting = computed<{ id: string; desc: boolean }[]>({
     // 「Column with id 'id' does not exist.」と警告するため。
     const id = queryString('sort');
     if (!id) return [];
+    // 「使わない」にした KPI・工数の列での並び替え（URL・保存ビュー由来）は、見えない列で並ぶので無視する
+    if (disabledMetricColumns.value.has(id)) return [];
     return [{ id, desc: queryString('sortDir') === 'desc' }];
   },
   set: (v) => {
@@ -1124,10 +1133,7 @@ const columns: TableColumn<Task>[] = [
   ...TASK_METRIC_FIELDS.map((field): TableColumn<Task> => ({
     accessorKey: field,
     // KPI 名はプロジェクト設定で変わるので、描画のたびに引く
-    header: (ctx) =>
-      sortHeader(taskMetricLabel(currentProject.value, field))(
-        ctx as unknown as Parameters<ReturnType<typeof sortHeader>>[0],
-      ),
+    header: (ctx) => sortHeader(metricLabels.value[field])(ctx),
     size: 110,
     minSize: 70,
     meta: RESIZABLE_META,
@@ -1594,16 +1600,9 @@ const syncColumnLayoutToUrl = () => {
 // ===== KPI・工数の列: プロジェクトで「使わない」項目は列の選択肢にも表にも出さない =====
 // 利用者の表示 / 非表示の選択（columnVisibility）はそのまま残し、表に渡す値だけで隠す。
 // 「使う」に戻せば、前に選んでいた表示状態で出てくる。
-const disabledMetricColumns = computed<Set<string>>(() => {
-  const enabled = new Set<string>(enabledTaskMetrics(currentProject.value).map((m) => m.field));
-  return new Set(TASK_METRIC_FIELDS.filter((f) => !enabled.has(f)));
-});
-
 /** 列の表示名（KPI はプロジェクト設定の名前） */
 const columnLabel = (key: string): string =>
-  (TASK_METRIC_FIELDS as readonly string[]).includes(key)
-    ? taskMetricLabel(currentProject.value, key as TaskMetricField)
-    : (COLUMN_LABELS[key] ?? key);
+  metricLabels.value[key as TaskMetricField] ?? COLUMN_LABELS[key] ?? key;
 
 const tableColumnVisibility = computed<Record<string, boolean>>(() => {
   const v = { ...columnVisibility.value };

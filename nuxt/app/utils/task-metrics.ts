@@ -89,16 +89,19 @@ export type TaskMetricParseResult =
 export const parseTaskMetricInput = (raw: string): TaskMetricParseResult => {
   const s = raw
     .trim()
-    .replace(/[０-９．－]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[０-９．－，]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    // 日本語入力のままマイナスを打つと「ー」（長音）や「−」（数学のマイナス）になる
+    .replace(/[ー−‐]/g, '-')
     .replace(/,/g, '');
   if (s === '') return { ok: true, value: null };
-  if (!/^-?\d+(\.\d+)?$/.test(s)) return { ok: false, message: '数値を入力してください' };
+  // 「.5」「1.」のような小数点の前後の省略も受け付ける
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return { ok: false, message: '数値を入力してください' };
   if ((s.split('.')[1]?.length ?? 0) > 2) {
     return { ok: false, message: '小数点以下は 2 桁までです' };
   }
   const value = Number(s);
   if (Math.abs(value) > MAX_ABS) {
-    return { ok: false, message: '±9,999,999,999.99 の範囲で入力してください' };
+    return { ok: false, message: `±${numberFormat.format(MAX_ABS)} の範囲で入力してください` };
   }
   return { ok: true, value };
 };

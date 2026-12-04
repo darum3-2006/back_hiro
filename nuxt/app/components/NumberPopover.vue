@@ -26,15 +26,11 @@ const draft = ref('');
 const error = ref<string | null>(null);
 
 // 開くたびに現在値から入力し直す（前回の入力途中やエラーを持ち越さない）
-watch(
-  open,
-  (v) => {
-    if (!v) return;
-    draft.value = taskMetricInputValue(props.modelValue);
-    error.value = null;
-  },
-  { immediate: true },
-);
+watch(open, (v) => {
+  if (!v) return;
+  draft.value = taskMetricInputValue(props.modelValue);
+  error.value = null;
+});
 
 const save = () => {
   const r = parseTaskMetricInput(draft.value);

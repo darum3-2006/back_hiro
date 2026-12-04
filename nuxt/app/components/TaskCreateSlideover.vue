@@ -256,11 +256,8 @@ const submit = async () => {
       plannedStartDate: draft.value.plannedStartDate,
       plannedCompletionDate: draft.value.plannedCompletionDate,
       plannedReleaseDate: draft.value.plannedReleaseDate,
-      kpi1: draft.value.kpi1,
-      kpi2: draft.value.kpi2,
-      kpi3: draft.value.kpi3,
-      plannedEffort: draft.value.plannedEffort,
-      actualEffort: draft.value.actualEffort,
+      // 画面に出ている（プロジェクトで「使う」）項目だけ送る。下書きに残った非表示の値は送らない
+      ...Object.fromEntries(metricDefs.value.map((m) => [m.field, draft.value[m.field]])),
       tagCodes: draft.value.tagCodes,
       flagCodes: draft.value.flagCodes,
     });
