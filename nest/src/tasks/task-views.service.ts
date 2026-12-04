@@ -34,7 +34,10 @@ export class TaskViewsService {
    */
   async record(tenantId: string, userId: string, projectId: string, taskId: string) {
     await this.projects.findByIdInTenant(tenantId, projectId);
-    const task = await this.tasks.findOne({ where: { projectId, id: taskId }, select: ['id'] });
+    const task = await this.tasks.findOne({
+      where: { projectId, id: taskId },
+      select: { id: true },
+    });
     if (!task) throw new NotFoundException('タスクが見つかりません');
 
     await this.views.upsert(
@@ -51,7 +54,7 @@ export class TaskViewsService {
       order: { viewedAt: 'DESC' },
       skip: TASK_VIEW_HISTORY_LIMIT,
       take: 1000,
-      select: ['id'],
+      select: { id: true },
     });
     if (stale.length > 0) await this.views.delete({ id: In(stale.map((v) => v.id)) });
   }
