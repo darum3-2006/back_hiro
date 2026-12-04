@@ -133,4 +133,79 @@ export class Project extends BaseEntity {
     },
   })
   slackNotifyTaskCompleted!: boolean;
+
+  @Column({
+    type: 'boolean',
+    name: 'kpi1_enabled',
+    default: false,
+    comment: 'タスクの KPI1 を使う（false でも値は保持し、画面に出さないだけ）',
+    transformer: {
+      to: (v: boolean) => v,
+      from: (v: number | boolean | null) => Boolean(v),
+    },
+  })
+  kpi1Enabled!: boolean;
+
+  @Column({
+    type: 'varchar',
+    length: 32,
+    name: 'kpi1_label',
+    nullable: true,
+    comment: 'タスクの KPI1 の表示名（NULL = 仮の名前「KPI1」で表示）',
+  })
+  kpi1Label!: string | null;
+
+  @Column({
+    type: 'boolean',
+    name: 'kpi2_enabled',
+    default: false,
+    comment: 'タスクの KPI2 を使う（false でも値は保持し、画面に出さないだけ）',
+    transformer: {
+      to: (v: boolean) => v,
+      from: (v: number | boolean | null) => Boolean(v),
+    },
+  })
+  kpi2Enabled!: boolean;
+
+  @Column({
+    type: 'varchar',
+    length: 32,
+    name: 'kpi2_label',
+    nullable: true,
+    comment: 'タスクの KPI2 の表示名（NULL = 仮の名前「KPI2」で表示）',
+  })
+  kpi2Label!: string | null;
+
+  @Column({
+    type: 'boolean',
+    name: 'kpi3_enabled',
+    default: false,
+    comment: 'タスクの KPI3 を使う（false でも値は保持し、画面に出さないだけ）',
+    transformer: {
+      to: (v: boolean) => v,
+      from: (v: number | boolean | null) => Boolean(v),
+    },
+  })
+  kpi3Enabled!: boolean;
+
+  @Column({
+    type: 'varchar',
+    length: 32,
+    name: 'kpi3_label',
+    nullable: true,
+    comment: 'タスクの KPI3 の表示名（NULL = 仮の名前「KPI3」で表示）',
+  })
+  kpi3Label!: string | null;
+
+  @Column({
+    type: 'boolean',
+    name: 'effort_enabled',
+    default: false,
+    comment: 'タスクの計画工数・実績工数を使う（false でも値は保持し、画面に出さないだけ）',
+    transformer: {
+      to: (v: boolean) => v,
+      from: (v: number | boolean | null) => Boolean(v),
+    },
+  })
+  effortEnabled!: boolean;
 }

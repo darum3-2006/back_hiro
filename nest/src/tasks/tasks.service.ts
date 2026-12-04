@@ -20,6 +20,7 @@ import { TaskFilterDto } from './dto/task-filter.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { buildTaskChanges, TaskChangeLabels, TaskFieldSnapshot } from './task-audit';
 import { TaskFlag } from './task-flag.entity';
+import { pickTaskMetrics, TASK_METRIC_FIELDS } from './task-metrics';
 import { TaskTag } from './task-tag.entity';
 import { Task, TaskLink } from './task.entity';
 
@@ -47,6 +48,11 @@ export interface TaskResponse {
   plannedStartDate: string | null;
   plannedCompletionDate: string | null;
   plannedReleaseDate: string | null;
+  kpi1: number | null;
+  kpi2: number | null;
+  kpi3: number | null;
+  plannedEffort: number | null;
+  actualEffort: number | null;
   completedAt: Date | null;
   statusChangedAt: Date;
   tagCodes: string[];
@@ -611,6 +617,7 @@ export class TasksService {
       plannedStartDate: dto.plannedStartDate ?? null,
       plannedCompletionDate: dto.plannedCompletionDate ?? null,
       plannedReleaseDate: dto.plannedReleaseDate ?? null,
+      ...Object.fromEntries(TASK_METRIC_FIELDS.map((f) => [f, dto[f] ?? null])),
       completedAt,
       // 新規作成時は初期ステータスの設定 = 最初のステータス変更とみなす
       statusChangedAt: new Date(),
@@ -702,6 +709,7 @@ export class TasksService {
     if (dto.plannedReleaseDate !== undefined) {
       task.plannedReleaseDate = dto.plannedReleaseDate ?? null;
     }
+    Object.assign(task, pickTaskMetrics(dto));
 
     // タグ更新時は実際に保存される有効コードのみで差分を取る（不正コードは無視されるため）。
     const afterTagCodes =
@@ -1047,6 +1055,11 @@ export class TasksService {
       plannedStartDate: task.plannedStartDate,
       plannedCompletionDate: task.plannedCompletionDate,
       plannedReleaseDate: task.plannedReleaseDate,
+      kpi1: task.kpi1,
+      kpi2: task.kpi2,
+      kpi3: task.kpi3,
+      plannedEffort: task.plannedEffort,
+      actualEffort: task.actualEffort,
       links: task.links,
       tagCodes,
       flagCodes,
@@ -1176,6 +1189,11 @@ export class TasksService {
       plannedStartDate: t.plannedStartDate,
       plannedCompletionDate: t.plannedCompletionDate,
       plannedReleaseDate: t.plannedReleaseDate,
+      kpi1: t.kpi1,
+      kpi2: t.kpi2,
+      kpi3: t.kpi3,
+      plannedEffort: t.plannedEffort,
+      actualEffort: t.actualEffort,
       completedAt: t.completedAt,
       statusChangedAt: t.statusChangedAt,
       tagCodes,

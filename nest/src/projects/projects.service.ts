@@ -100,6 +100,14 @@ export class ProjectsService {
     if (dto.slackNotifyTaskCompleted !== undefined) {
       project.slackNotifyTaskCompleted = dto.slackNotifyTaskCompleted;
     }
+    if (dto.kpi1Enabled !== undefined) project.kpi1Enabled = dto.kpi1Enabled;
+    if (dto.kpi2Enabled !== undefined) project.kpi2Enabled = dto.kpi2Enabled;
+    if (dto.kpi3Enabled !== undefined) project.kpi3Enabled = dto.kpi3Enabled;
+    // 名前は前後の空白を除き、空文字は NULL（= 仮の名前で表示）にそろえる
+    if (dto.kpi1Label !== undefined) project.kpi1Label = dto.kpi1Label?.trim() || null;
+    if (dto.kpi2Label !== undefined) project.kpi2Label = dto.kpi2Label?.trim() || null;
+    if (dto.kpi3Label !== undefined) project.kpi3Label = dto.kpi3Label?.trim() || null;
+    if (dto.effortEnabled !== undefined) project.effortEnabled = dto.effortEnabled;
     return this.projects.save(project);
   }
 }

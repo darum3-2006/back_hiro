@@ -4,6 +4,7 @@ import type { Member } from '~/types/member';
 import type { Department, Flag, Tag, TaskPriority, TaskStatus } from '~/types/master';
 import type { Task, TaskLink } from '~/types/task';
 import { resolveLinkLabelFromUrl } from '~/utils/link-label';
+import { enabledTaskMetrics, formatTaskMetric } from '~/utils/task-metrics';
 
 const api = useApi();
 
@@ -53,11 +54,22 @@ const makeInitialDraft = (): Draft => ({
   plannedStartDate: null,
   plannedCompletionDate: null,
   plannedReleaseDate: null,
+  kpi1: null,
+  kpi2: null,
+  kpi3: null,
+  plannedEffort: null,
+  actualEffort: null,
   tagCodes: [],
   flagCodes: [],
 });
 
 const draft = ref<Draft>(makeInitialDraft());
+
+// KPI・工数はプロジェクトで「使う」にした項目だけ入力欄を出す（docs/TASK_METRICS.md）
+const { data: allProjects } = await useProjects();
+const metricDefs = computed(() =>
+  enabledTaskMetrics(allProjects.value.find((p) => p.id === props.projectId)),
+);
 const submitting = ref(false);
 const { errors, clearField, clear: clearErrors, setFromApiError } = useFormErrors();
 
@@ -244,6 +256,8 @@ const submit = async () => {
       plannedStartDate: draft.value.plannedStartDate,
       plannedCompletionDate: draft.value.plannedCompletionDate,
       plannedReleaseDate: draft.value.plannedReleaseDate,
+      // 画面に出ている（プロジェクトで「使う」）項目だけ送る。下書きに残った非表示の値は送らない
+      ...Object.fromEntries(metricDefs.value.map((m) => [m.field, draft.value[m.field]])),
       tagCodes: draft.value.tagCodes,
       flagCodes: draft.value.flagCodes,
     });
@@ -512,6 +526,18 @@ const onEscapeKeyDown = useDialogImeEscapeGuard(() => props.open);
                 {{ draft.plannedReleaseDate ?? '—' }}
               </button>
             </DatePopover>
+          </div>
+          <div v-for="m in metricDefs" :key="m.field">
+            <p class="text-xs text-muted mb-1 truncate">{{ m.label }}</p>
+            <NumberPopover
+              :model-value="draft[m.field]"
+              :label="m.label"
+              @update:model-value="(v: number | null) => (draft[m.field] = v)"
+            >
+              <button class="text-sm tabular-nums hover:underline cursor-pointer text-left">
+                {{ formatTaskMetric(draft[m.field]) }}
+              </button>
+            </NumberPopover>
           </div>
         </div>
 

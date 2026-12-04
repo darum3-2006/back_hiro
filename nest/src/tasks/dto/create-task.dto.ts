@@ -12,6 +12,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { TaskLinkDto } from './task-link.dto';
+import { IsTaskMetric } from '../task-metrics';
 
 export class CreateTaskDto {
   @IsString()
@@ -69,6 +70,26 @@ export class CreateTaskDto {
   @IsOptional()
   @IsDateString()
   plannedReleaseDate?: string | null;
+
+  @IsOptional()
+  @IsTaskMetric()
+  kpi1?: number | null;
+
+  @IsOptional()
+  @IsTaskMetric()
+  kpi2?: number | null;
+
+  @IsOptional()
+  @IsTaskMetric()
+  kpi3?: number | null;
+
+  @IsOptional()
+  @IsTaskMetric()
+  plannedEffort?: number | null;
+
+  @IsOptional()
+  @IsTaskMetric()
+  actualEffort?: number | null;
 
   @IsOptional()
   @IsArray()

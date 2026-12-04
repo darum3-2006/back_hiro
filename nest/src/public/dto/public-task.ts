@@ -21,6 +21,11 @@ export interface PublicTask {
   plannedStartDate: string | null;
   plannedCompletionDate: string | null;
   plannedReleaseDate: string | null;
+  kpi1: number | null;
+  kpi2: number | null;
+  kpi3: number | null;
+  plannedEffort: number | null;
+  actualEffort: number | null;
   completedAt: Date | null;
   statusChangedAt: Date;
   createdAt: Date;
@@ -44,6 +49,11 @@ export const toPublicTask = (t: TaskResponse): PublicTask => ({
   plannedStartDate: t.plannedStartDate,
   plannedCompletionDate: t.plannedCompletionDate,
   plannedReleaseDate: t.plannedReleaseDate,
+  kpi1: t.kpi1,
+  kpi2: t.kpi2,
+  kpi3: t.kpi3,
+  plannedEffort: t.plannedEffort,
+  actualEffort: t.actualEffort,
   completedAt: t.completedAt,
   statusChangedAt: t.statusChangedAt,
   createdAt: t.createdAt,

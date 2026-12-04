@@ -11,6 +11,7 @@ import { fmtDate, fmtDateTime } from '~/utils/date';
 import { hasImageUrl } from '~/utils/image-url';
 import { resolveLinkLabelFromUrl } from '~/utils/link-label';
 import { isTaskDatePast } from '~/utils/task-overdue';
+import { enabledTaskMetrics, formatTaskMetric, taskMetricLabelMap } from '~/utils/task-metrics';
 
 /** 作成と更新の差が 1 秒以上なら「編集済み」とみなす（DB の updated_at は作成時にも入るため） */
 const isCommentEdited = (c: { createdAt: string; updatedAt: string | null }): boolean => {
@@ -97,6 +98,10 @@ const { data: allProjects } = await useProjects();
 const currentProjectSettings = computed(() =>
   allProjects.value.find((p) => p.id === props.task?.projectId),
 );
+
+// KPI・工数は「使う」項目だけ出す。変更履歴の KPI 名は閲覧時点の設定で解決する（docs/TASK_METRICS.md）
+const metricDefs = computed(() => enabledTaskMetrics(currentProjectSettings.value));
+const metricLabels = computed(() => taskMetricLabelMap(currentProjectSettings.value));
 
 const { data: comments, refresh: refreshComments } = await useTaskComments(projectIdRef, taskIdRef);
 const { data: activities, refresh: refreshActivities } = await useTaskActivities(
@@ -810,6 +815,19 @@ const onEscapeKeyDown = useDialogImeEscapeGuard(() => props.open);
               </button>
             </DatePopover>
           </div>
+          <div v-for="m in metricDefs" :key="m.field">
+            <p class="text-xs text-muted mb-1 truncate">{{ m.label }}</p>
+            <NumberPopover
+              :disabled="isReadonly"
+              :model-value="task[m.field]"
+              :label="m.label"
+              @update:model-value="(v: number | null) => emit('change-field', { [m.field]: v })"
+            >
+              <button class="text-sm tabular-nums hover:underline cursor-pointer text-left">
+                {{ formatTaskMetric(task[m.field]) }}
+              </button>
+            </NumberPopover>
+          </div>
           <div>
             <p class="text-xs text-muted mb-1">作成日時</p>
             <p class="text-sm">
@@ -1127,7 +1145,10 @@ const onEscapeKeyDown = useDialogImeEscapeGuard(() => props.open);
                       <template v-for="(ch, idx) in item.activity.changes ?? []" :key="idx">
                         <span v-if="idx > 0" class="text-dimmed"> / </span>
                         <span v-else>&nbsp;</span>
-                        <template v-for="(part, pi) in describeAuditChange(ch)" :key="pi">
+                        <template
+                          v-for="(part, pi) in describeAuditChange(ch, metricLabels)"
+                          :key="pi"
+                        >
                           <template v-if="part.kind === 'text'">{{ part.text }}</template>
                           <a
                             v-else-if="isHttpUrl(part.url)"

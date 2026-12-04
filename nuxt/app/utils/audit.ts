@@ -1,5 +1,6 @@
 import type { AuditChange } from '~/types/activity';
 import { fmtDate } from './date';
+import { formatTaskMetric, TASK_METRIC_FIELDS } from './task-metrics';
 
 // 監査ログの field キー → 日本語ラベル
 const FIELD_LABELS: Record<string, string> = {
@@ -14,6 +15,12 @@ const FIELD_LABELS: Record<string, string> = {
   plannedStartDate: '着手予定日',
   plannedCompletionDate: '完了予定日',
   plannedReleaseDate: 'リリース予定日',
+  // KPI の表示名はプロジェクト設定で変わるため、describeAuditChange の metricLabels で上書きする
+  kpi1: 'KPI1',
+  kpi2: 'KPI2',
+  kpi3: 'KPI3',
+  plannedEffort: '計画工数',
+  actualEffort: '実績工数',
   links: '関連リンク',
   tags: 'タグ',
   flags: 'フラグ',
@@ -30,6 +37,9 @@ const DATE_FIELDS = new Set([
   'plannedReleaseDate',
 ]);
 
+// KPI・工数（数値として桁区切りで整形する）
+const METRIC_FIELDS = new Set<string>(TASK_METRIC_FIELDS);
+
 const NONE = '（なし）';
 
 /** 値の表示用整形。ラベルがあれば優先、日付フィールドは YYYY/MM/DD、空は「（なし）」。 */
@@ -37,6 +47,7 @@ const formatValue = (field: string, value: string | null, label?: string | null)
   if (label != null && label !== '') return label;
   if (value == null || value === '') return NONE;
   if (DATE_FIELDS.has(field)) return fmtDate(value);
+  if (METRIC_FIELDS.has(field)) return formatTaskMetric(Number(value));
   return value;
 };
 
@@ -93,8 +104,12 @@ const describeLinkChange = (c: AuditChange): AuditPart[] | null => {
  * 1 件の変更を日本語 1 行（部品の列）に整形する。
  * - 値を持たないフラグのみ（description / 旧形式の links など）は「○○を編集」
  * - それ以外は「○○: 旧 → 新」
+ * metricLabels は KPI の表示名（閲覧時点のプロジェクト設定。utils/task-metrics の taskMetricLabelMap）。
  */
-export const describeAuditChange = (c: AuditChange): AuditPart[] => {
+export const describeAuditChange = (
+  c: AuditChange,
+  metricLabels?: Partial<Record<string, string>>,
+): AuditPart[] => {
   // サブタスク操作（親タスクの履歴に相乗り）は専用の文言で整形する
   switch (c.field) {
     case 'subtask_added':
@@ -108,7 +123,7 @@ export const describeAuditChange = (c: AuditChange): AuditPart[] => {
   }
   const link = describeLinkChange(c);
   if (link) return link;
-  const name = FIELD_LABELS[c.field] ?? c.field;
+  const name = metricLabels?.[c.field] ?? FIELD_LABELS[c.field] ?? c.field;
   const flagOnly = c.old === null && c.new === null && !c.oldLabel && !c.newLabel;
   if (flagOnly) return [text(`${name}を編集`)];
   return [

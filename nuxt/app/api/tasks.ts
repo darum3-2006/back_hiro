@@ -14,6 +14,11 @@ export interface CreateTaskInput {
   plannedStartDate?: string | null;
   plannedCompletionDate?: string | null;
   plannedReleaseDate?: string | null;
+  kpi1?: number | null;
+  kpi2?: number | null;
+  kpi3?: number | null;
+  plannedEffort?: number | null;
+  actualEffort?: number | null;
   tagCodes?: string[];
   flagCodes?: string[];
 }

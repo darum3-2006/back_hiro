@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsIn,
@@ -9,6 +10,10 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { MASTER_COLORS } from '../../masters/dto/master-color';
+
+/** 前後の空白を除いてから長さを検証する（保存時も trim するため、検証も同じ値で行う） */
+const trimString = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim() : value;
 
 export class UpdateProjectDto {
   @IsOptional()
@@ -73,4 +78,44 @@ export class UpdateProjectDto {
   @IsOptional()
   @IsBoolean()
   slackNotifyTaskCompleted?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  kpi1Enabled?: boolean;
+
+  /** KPI1 の表示名。null / 空文字で仮の名前（KPI1）に戻す */
+  @IsOptional()
+  @Transform(trimString)
+  @ValidateIf((o: UpdateProjectDto) => o.kpi1Label !== null)
+  @IsString()
+  @MaxLength(32)
+  kpi1Label?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  kpi2Enabled?: boolean;
+
+  /** KPI2 の表示名。null / 空文字で仮の名前（KPI2）に戻す */
+  @IsOptional()
+  @Transform(trimString)
+  @ValidateIf((o: UpdateProjectDto) => o.kpi2Label !== null)
+  @IsString()
+  @MaxLength(32)
+  kpi2Label?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  kpi3Enabled?: boolean;
+
+  /** KPI3 の表示名。null / 空文字で仮の名前（KPI3）に戻す */
+  @IsOptional()
+  @Transform(trimString)
+  @ValidateIf((o: UpdateProjectDto) => o.kpi3Label !== null)
+  @IsString()
+  @MaxLength(32)
+  kpi3Label?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  effortEnabled?: boolean;
 }

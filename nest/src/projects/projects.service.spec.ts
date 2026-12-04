@@ -174,5 +174,23 @@ describe('ProjectsService', () => {
       expect(result.highlightOverduePlannedCompletion).toBe(false);
       expect(result.highlightOverduePlannedRelease).toBe(true);
     });
+
+    it('KPI・工数の使う / 使わないと KPI 名を更新できる（名前は trim、空文字は null）', async () => {
+      repo.findOne.mockResolvedValue({ ...existing, kpi3Label: '旧名' } as Project);
+
+      const result = await service.update(tenantId, 'p1', {
+        kpi1Enabled: true,
+        kpi1Label: '  売上  ',
+        kpi2Label: '   ',
+        kpi3Label: null,
+        effortEnabled: true,
+      });
+
+      expect(result.kpi1Enabled).toBe(true);
+      expect(result.kpi1Label).toBe('売上');
+      expect(result.kpi2Label).toBeNull();
+      expect(result.kpi3Label).toBeNull();
+      expect(result.effortEnabled).toBe(true);
+    });
   });
 });
