@@ -29,6 +29,14 @@ import type { SubtaskRow } from '~/types/subtask';
 import type { Task } from '~/types/task';
 import { fmtDateTime, fmtRelative } from '~/utils/date';
 import { isTaskDatePast } from '~/utils/task-overdue';
+import {
+  compareTaskMetric,
+  enabledTaskMetrics,
+  formatTaskMetric,
+  TASK_METRIC_FIELDS,
+  taskMetricLabel,
+  type TaskMetricField,
+} from '~/utils/task-metrics';
 
 const api = useApi();
 
@@ -539,6 +547,12 @@ const displayRows = computed<Task[]>(() => {
       plannedStartDate: parent?.plannedStartDate ?? null,
       plannedCompletionDate: parent?.plannedCompletionDate ?? null,
       plannedReleaseDate: parent?.plannedReleaseDate ?? null,
+      // KPI・工数も日付と同じく親の値（並び替えで親の位置に子がまとまる。セルには出さない）
+      kpi1: parent?.kpi1 ?? null,
+      kpi2: parent?.kpi2 ?? null,
+      kpi3: parent?.kpi3 ?? null,
+      plannedEffort: parent?.plannedEffort ?? null,
+      actualEffort: parent?.actualEffort ?? null,
       completedAt: parent?.completedAt ?? null,
       statusChangedAt: parent?.statusChangedAt ?? s.updatedAt,
       tagCodes: [],
@@ -1106,6 +1120,23 @@ const columns: TableColumn<Task>[] = [
       return da.localeCompare(db) || a.original.seq - b.original.seq;
     },
   },
+  // KPI・工数（docs/TASK_METRICS.md）。プロジェクトで「使わない」の列は tableColumnVisibility で隠す
+  ...TASK_METRIC_FIELDS.map((field): TableColumn<Task> => ({
+    accessorKey: field,
+    // KPI 名はプロジェクト設定で変わるので、描画のたびに引く
+    header: (ctx) =>
+      sortHeader(taskMetricLabel(currentProject.value, field))(
+        ctx as unknown as Parameters<ReturnType<typeof sortHeader>>[0],
+      ),
+    size: 110,
+    minSize: 70,
+    meta: RESIZABLE_META,
+    // 数値列は TanStack の既定だと最初のクリックが降順になる。他の列と同じく昇順から始める
+    sortDescFirst: false,
+    sortingFn: (a: Row<Task>, b: Row<Task>) =>
+      compareTaskMetric(a.original, b.original, field, sorting.value[0]?.desc ?? false) ||
+      a.original.seq - b.original.seq,
+  })),
   {
     accessorKey: 'requesterMemberId',
     header: sortHeader('起票者'),
@@ -1440,6 +1471,11 @@ const COLUMN_LABELS: Record<string, string> = {
   plannedStartDate: '着手予定日',
   plannedCompletionDate: '完了予定日',
   plannedReleaseDate: 'リリース予定日',
+  kpi1: 'KPI1',
+  kpi2: 'KPI2',
+  kpi3: 'KPI3',
+  plannedEffort: '計画工数',
+  actualEffort: '実績工数',
   requesterMemberId: '起票者',
   requestingDeptCode: '依頼部署',
   description: '説明',
@@ -1455,6 +1491,11 @@ const DEFAULT_HIDDEN_COLUMNS: Record<string, boolean> = {
   plannedStartDate: false,
   plannedCompletionDate: false,
   plannedReleaseDate: false,
+  kpi1: false,
+  kpi2: false,
+  kpi3: false,
+  plannedEffort: false,
+  actualEffort: false,
   requesterMemberId: false,
   requestingDeptCode: false,
   description: false,
@@ -1550,16 +1591,60 @@ const syncColumnLayoutToUrl = () => {
   if (Object.keys(changes).length > 0) updateQuery(changes);
 };
 
+// ===== KPI・工数の列: プロジェクトで「使わない」項目は列の選択肢にも表にも出さない =====
+// 利用者の表示 / 非表示の選択（columnVisibility）はそのまま残し、表に渡す値だけで隠す。
+// 「使う」に戻せば、前に選んでいた表示状態で出てくる。
+const disabledMetricColumns = computed<Set<string>>(() => {
+  const enabled = new Set<string>(enabledTaskMetrics(currentProject.value).map((m) => m.field));
+  return new Set(TASK_METRIC_FIELDS.filter((f) => !enabled.has(f)));
+});
+
+/** 列の表示名（KPI はプロジェクト設定の名前） */
+const columnLabel = (key: string): string =>
+  (TASK_METRIC_FIELDS as readonly string[]).includes(key)
+    ? taskMetricLabel(currentProject.value, key as TaskMetricField)
+    : (COLUMN_LABELS[key] ?? key);
+
+const tableColumnVisibility = computed<Record<string, boolean>>(() => {
+  const v = { ...columnVisibility.value };
+  for (const key of disabledMetricColumns.value) v[key] = false;
+  return v;
+});
+
+/** 表からの更新は、隠している KPI・工数の列について利用者の選択を上書きしない */
+const onTableColumnVisibility = (next: Record<string, boolean> | undefined) => {
+  const hidden = disabledMetricColumns.value;
+  const merged = Object.fromEntries(Object.entries(next ?? {}).filter(([k]) => !hidden.has(k)));
+  for (const key of hidden) {
+    const own = columnVisibility.value[key];
+    if (own !== undefined) merged[key] = own;
+  }
+  columnVisibility.value = merged;
+};
+
+/** 列順の並べ替え UI に出す列（隠している KPI・工数を除く）。並べ替え後、隠した列は末尾に戻す */
+const reorderableColumns = computed<string[]>({
+  get: () => columnOrder.value.filter((k) => !disabledMetricColumns.value.has(k)),
+  set: (next) => {
+    columnOrder.value = [
+      ...next,
+      ...columnOrder.value.filter((k) => disabledMetricColumns.value.has(k)),
+    ];
+  },
+});
+
 const columnVisibilityItems = computed<DropdownMenuItem[]>(() =>
-  Object.entries(COLUMN_LABELS).map(([key, label]) => ({
-    label,
-    type: 'checkbox',
-    checked: columnVisibility.value[key] !== false,
-    onUpdateChecked: (checked: boolean) => {
-      columnVisibility.value = { ...columnVisibility.value, [key]: checked };
-    },
-    onSelect: (e: Event) => e.preventDefault(),
-  })),
+  Object.keys(COLUMN_LABELS)
+    .filter((key) => !disabledMetricColumns.value.has(key))
+    .map((key) => ({
+      label: columnLabel(key),
+      type: 'checkbox',
+      checked: columnVisibility.value[key] !== false,
+      onUpdateChecked: (checked: boolean) => {
+        columnVisibility.value = { ...columnVisibility.value, [key]: checked };
+      },
+      onSelect: (e: Event) => e.preventDefault(),
+    })),
 );
 
 onMounted(() => {
@@ -2092,13 +2177,13 @@ const isPlannedReleaseOverdue = (task: Task): boolean =>
             <template #content>
               <p class="text-xs text-muted px-2 pt-1 pb-2">ドラッグで列の並び順を変更</p>
               <VueDraggable
-                v-model="columnOrder"
+                v-model="reorderableColumns"
                 :animation="150"
                 handle=".drag-handle"
                 class="space-y-0.5"
               >
                 <div
-                  v-for="key in columnOrder"
+                  v-for="key in reorderableColumns"
                   :key="key"
                   class="flex items-center gap-2 px-2 py-1 rounded hover:bg-elevated/40"
                 >
@@ -2106,7 +2191,7 @@ const isPlannedReleaseOverdue = (task: Task): boolean =>
                     name="i-lucide-grip-vertical"
                     class="drag-handle cursor-move size-4 text-muted shrink-0"
                   />
-                  <span class="text-sm truncate">{{ COLUMN_LABELS[key] ?? key }}</span>
+                  <span class="text-sm truncate">{{ columnLabel(key) }}</span>
                 </div>
               </VueDraggable>
             </template>
@@ -2184,8 +2269,8 @@ const isPlannedReleaseOverdue = (task: Task): boolean =>
           v-model:sorting="sorting"
           v-model:column-sizing="columnSizing"
           v-model:column-sizing-info="columnSizingInfo"
-          v-model:column-visibility="columnVisibility"
           v-model:column-order="columnOrder"
+          :column-visibility="tableColumnVisibility"
           :data="clippedRows"
           :columns="columns"
           :column-sizing-options="{ enableColumnResizing: true, columnResizeMode: 'onChange' }"
@@ -2198,6 +2283,7 @@ const isPlannedReleaseOverdue = (task: Task): boolean =>
             th: 'relative group px-1',
             td: 'align-top py-2 px-1 truncate',
           }"
+          @update:column-visibility="onTableColumnVisibility"
         >
           <template #seq-cell="{ row }">
             <div v-if="!isSubRow(row.original)" class="flex items-center gap-1.5">
@@ -2584,6 +2670,26 @@ const isPlannedReleaseOverdue = (task: Task): boolean =>
                 {{ row.original.plannedReleaseDate ?? '—' }}
               </button>
             </DatePopover>
+          </template>
+
+          <template v-for="field in TASK_METRIC_FIELDS" :key="field" #[`${field}-cell`]="{ row }">
+            <span v-if="isSubRow(row.original)" />
+            <NumberPopover
+              v-else
+              lazy
+              :disabled="isReadonly"
+              :model-value="row.original[field]"
+              :label="columnLabel(field)"
+              @update:model-value="
+                (v: number | null) => updateTaskField(row.original.id, { [field]: v })
+              "
+            >
+              <button
+                class="text-sm tabular-nums hover:underline cursor-pointer min-w-16 w-full text-right"
+              >
+                {{ formatTaskMetric(row.original[field]) }}
+              </button>
+            </NumberPopover>
           </template>
 
           <template #requesterMemberId-cell="{ row }">

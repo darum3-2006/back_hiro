@@ -84,6 +84,48 @@ const toggleHighlight = async (field: HighlightField, value: boolean) => {
   await refreshProjects();
 };
 
+// ===== KPI・工数（docs/TASK_METRICS.md） =====
+// 「使わない」にしても値は消さず、タスクの画面に出さないだけ
+type KpiIndex = 1 | 2 | 3;
+const KPI_INDEXES: KpiIndex[] = [1, 2, 3];
+
+const toggleMetric = async (
+  field: 'kpi1Enabled' | 'kpi2Enabled' | 'kpi3Enabled' | 'effortEnabled',
+  value: boolean,
+) => {
+  if (!project.value) return;
+  await apiUpdateProject(api, projectId.value, { [field]: value });
+  await refreshProjects();
+};
+
+// KPI 名は入力中の値を手元に持ち、フォーカスが外れたとき / Enter で保存する
+const kpiLabelDrafts = ref<Record<KpiIndex, string>>({ 1: '', 2: '', 3: '' });
+watch(
+  project,
+  (p) => {
+    if (!p) return;
+    kpiLabelDrafts.value = { 1: p.kpi1Label ?? '', 2: p.kpi2Label ?? '', 3: p.kpi3Label ?? '' };
+  },
+  { immediate: true },
+);
+
+const saveKpiLabel = async (n: KpiIndex) => {
+  if (!project.value) return;
+  const next = kpiLabelDrafts.value[n].trim() || null;
+  if (next === project.value[`kpi${n}Label`]) return;
+  try {
+    await apiUpdateProject(api, projectId.value, { [`kpi${n}Label`]: next });
+    await refreshProjects();
+  } catch (e) {
+    const message = (e as { data?: { message?: string[] | string } }).data?.message;
+    toast.add({
+      title: 'KPI の名前を保存できませんでした',
+      description: Array.isArray(message) ? message.join('\n') : message,
+      color: 'error',
+    });
+  }
+};
+
 // ===== テーマ色 =====
 const changeColor = async (color: MasterColor | null) => {
   if (!project.value || color === project.value.color) return;
@@ -241,6 +283,44 @@ const performArchive = async () => {
           :model-value="project[t.field]"
           :label="t.label"
           @update:model-value="(v: boolean) => toggleHighlight(t.field, v)"
+        />
+      </div>
+    </div>
+
+    <USeparator />
+
+    <div>
+      <h3 class="text-sm font-medium mb-1">KPI・工数</h3>
+      <p class="text-sm text-muted mb-3">
+        タスクに数値の項目を追加します。「使う」にした項目だけ、タスクの作成・詳細と一覧の列に出ます。
+        使わないに戻しても、入力済みの値は残ります。
+      </p>
+      <div class="space-y-3">
+        <div v-for="n in KPI_INDEXES" :key="n" class="flex items-center gap-3">
+          <USwitch
+            :model-value="project[`kpi${n}Enabled`]"
+            :label="`KPI${n} を使う`"
+            class="w-36 shrink-0"
+            @update:model-value="(v: boolean) => toggleMetric(`kpi${n}Enabled`, v)"
+          />
+          <UInput
+            v-model="kpiLabelDrafts[n]"
+            :placeholder="`KPI${n}`"
+            :maxlength="32"
+            :disabled="!project[`kpi${n}Enabled`]"
+            :aria-label="`KPI${n} の名前`"
+            class="flex-1"
+            @blur="saveKpiLabel(n)"
+            @keydown.enter.prevent="saveKpiLabel(n)"
+          />
+        </div>
+        <p class="text-xs text-dimmed">
+          名前を空にすると「KPI1」などの仮の名前で表示します（32 文字まで）。
+        </p>
+        <USwitch
+          :model-value="project.effortEnabled"
+          label="工数（計画工数・実績工数）を使う"
+          @update:model-value="(v: boolean) => toggleMetric('effortEnabled', v)"
         />
       </div>
     </div>

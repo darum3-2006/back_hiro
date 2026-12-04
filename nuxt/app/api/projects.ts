@@ -23,6 +23,14 @@ export interface UpdateProjectInput {
   slackNotifyTaskCreated?: boolean;
   slackNotifyStatusChanged?: boolean;
   slackNotifyTaskCompleted?: boolean;
+  kpi1Enabled?: boolean;
+  kpi2Enabled?: boolean;
+  kpi3Enabled?: boolean;
+  /** KPI の表示名。null / '' で仮の名前（KPI1 等）に戻す */
+  kpi1Label?: string | null;
+  kpi2Label?: string | null;
+  kpi3Label?: string | null;
+  effortEnabled?: boolean;
 }
 
 /** GET /api/projects */

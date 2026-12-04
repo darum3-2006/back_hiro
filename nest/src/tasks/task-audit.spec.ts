@@ -26,6 +26,11 @@ const snapshot = (over: Partial<TaskFieldSnapshot> = {}): TaskFieldSnapshot => (
   plannedStartDate: null,
   plannedCompletionDate: null,
   plannedReleaseDate: null,
+  kpi1: null,
+  kpi2: null,
+  kpi3: null,
+  plannedEffort: null,
+  actualEffort: null,
   links: [],
   tagCodes: [],
   flagCodes: [],
@@ -33,6 +38,18 @@ const snapshot = (over: Partial<TaskFieldSnapshot> = {}): TaskFieldSnapshot => (
 });
 
 describe('buildTaskChanges', () => {
+  it('KPI・工数の変更は数値を文字列にして記録する（null は null のまま）', () => {
+    const changes = buildTaskChanges(
+      snapshot({ kpi1: null, plannedEffort: 1.5, actualEffort: -2 }),
+      snapshot({ kpi1: 1234.56, plannedEffort: null, actualEffort: -2 }),
+      emptyLabels(),
+    );
+    expect(changes).toEqual([
+      { field: 'kpi1', old: null, new: '1234.56' },
+      { field: 'plannedEffort', old: '1.5', new: null },
+    ]);
+  });
+
   it('変更がなければ空配列', () => {
     const s = snapshot();
     expect(buildTaskChanges(s, s, emptyLabels())).toEqual([]);

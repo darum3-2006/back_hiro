@@ -37,6 +37,14 @@ const FIELD_LABELS: Record<string, string> = {
   plannedStartDate: '着手予定日',
   plannedCompletionDate: '完了予定日',
   plannedReleaseDate: 'リリース予定日',
+  kpi1: 'KPI1',
+  kpi2: 'KPI2',
+  kpi3: 'KPI3',
+  plannedEffort: '計画工数',
+  actualEffort: '実績工数',
+  kpi1Label: 'KPI1 の名前',
+  kpi2Label: 'KPI2 の名前',
+  kpi3Label: 'KPI3 の名前',
   tagCodes: 'タグ',
   tagCode: 'タグ',
   url: 'URL',
@@ -104,6 +112,8 @@ const constraintMessage = (path: string, key: string, originalMessage: string): 
       const n = firstNumber(originalMessage);
       return n !== null ? `${label} は ${n} 以下で指定してください` : `${label} が大きすぎます`;
     }
+    case 'isTaskMetric':
+      return `${label} は小数点以下 2 桁までの数値（±9,999,999,999.99 の範囲）で指定してください`;
     case 'arrayUnique':
       return `${label} に重複があります`;
     case 'arrayMaxSize': {

@@ -10,6 +10,7 @@ import {
 import { BaseEntity } from '../common/entities/base.entity';
 import { ProjectMember } from '../members/member.entity';
 import { Project } from '../projects/project.entity';
+import { decimalTransformer } from './task-metrics';
 import { TaskTag } from './task-tag.entity';
 
 export interface TaskLink {
@@ -139,6 +140,61 @@ export class Task extends BaseEntity {
     comment: 'リリース予定日',
   })
   plannedReleaseDate!: string | null;
+
+  @Column({
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    name: 'kpi1',
+    nullable: true,
+    comment: 'KPI1 の値（NULL = 未入力。表示名はプロジェクト設定）',
+    transformer: decimalTransformer,
+  })
+  kpi1!: number | null;
+
+  @Column({
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    name: 'kpi2',
+    nullable: true,
+    comment: 'KPI2 の値（NULL = 未入力。表示名はプロジェクト設定）',
+    transformer: decimalTransformer,
+  })
+  kpi2!: number | null;
+
+  @Column({
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    name: 'kpi3',
+    nullable: true,
+    comment: 'KPI3 の値（NULL = 未入力。表示名はプロジェクト設定）',
+    transformer: decimalTransformer,
+  })
+  kpi3!: number | null;
+
+  @Column({
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    name: 'planned_effort',
+    nullable: true,
+    comment: '計画工数（NULL = 未入力。単位はプロジェクトの運用に任せる）',
+    transformer: decimalTransformer,
+  })
+  plannedEffort!: number | null;
+
+  @Column({
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    name: 'actual_effort',
+    nullable: true,
+    comment: '実績工数（NULL = 未入力。単位はプロジェクトの運用に任せる）',
+    transformer: decimalTransformer,
+  })
+  actualEffort!: number | null;
 
   @Column({
     type: 'datetime',

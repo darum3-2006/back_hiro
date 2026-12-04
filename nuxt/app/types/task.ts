@@ -23,6 +23,12 @@ export interface Task {
   plannedStartDate: string | null;
   plannedCompletionDate: string | null;
   plannedReleaseDate: string | null;
+  /** KPI・工数（docs/TASK_METRICS.md）。null = 未入力。プロジェクトで「使わない」でも値は返る */
+  kpi1: number | null;
+  kpi2: number | null;
+  kpi3: number | null;
+  plannedEffort: number | null;
+  actualEffort: number | null;
   /** 完了日時。ステータスが完了扱い (isTerminal=true) の間だけ値を持つ */
   completedAt: string | null;
   /** 最新ステータス変更日時（新規作成時は作成時刻、以後ステータス変更のたび更新） */
