@@ -92,23 +92,34 @@ const handleSelect = (value: string | null) => {
   open.value = false;
 };
 
-// ↑↓ / Enter で選ぶ候補の並び（画面の上から順: 自分を割り当て → 候補 → なし）
-const selfOffset = computed(() => (showSelf.value ? 1 : 0));
-const navValues = computed<(string | null)[]>(() => [
-  ...(showSelf.value ? [props.selfValue ?? null] : []),
-  ...filteredItems.value.map((i) => i.value),
-  ...(props.allowNone ? [null] : []),
+// ↑↓ / Enter で選ぶ行（画面の上から順: 自分を割り当て → 候補 → なし）。位置は行のキーで持つ
+const SELF_KEY = '__self__';
+const NONE_KEY = '__none__';
+const itemKey = (value: string) => `item:${value}`;
+const navKeys = computed<string[]>(() => [
+  ...(showSelf.value ? [SELF_KEY] : []),
+  ...filteredItems.value.map((i) => itemKey(i.value)),
+  ...(props.allowNone ? [NONE_KEY] : []),
 ]);
-const nav = useListKeyboardNav(
-  computed(() => navValues.value.length),
+const nav = useListKeyboardNav({
+  keys: navKeys,
+  // 検索語を入れたら、検索に一致した最初の候補へ（自分を割り当て・なしには置かない）
+  firstMatchKey: computed(() => {
+    const first = filteredItems.value[0];
+    return first ? itemKey(first.value) : null;
+  }),
   query,
-  (i) => handleSelect(navValues.value[i] ?? null),
-);
-const navClass = (i: number) => (nav.active.value === i ? 'bg-primary/10' : '');
+  onSelect: (key) => {
+    if (key === SELF_KEY) handleSelect(props.selfValue ?? null);
+    else if (key === NONE_KEY) handleSelect(null);
+    else handleSelect(key.slice('item:'.length));
+  },
+});
+const navClass = (key: string) => (nav.isActive(key) ? 'bg-primary/10' : '');
 
 watch(open, (v) => {
   if (!v) query.value = '';
-  nav.reset();
+  nav.clear();
 });
 </script>
 
@@ -122,7 +133,12 @@ watch(open, (v) => {
   <UPopover v-else-if="searchable" v-model:open="open">
     <slot />
     <template #content>
-      <div :ref="nav.listRef" class="flex flex-col w-64 max-h-80 p-1">
+      <div
+        :ref="nav.listRef"
+        class="flex flex-col w-64 max-h-80 p-1"
+        role="listbox"
+        @mouseleave="nav.clear"
+      >
         <UInput
           v-model="query"
           :placeholder="searchPlaceholder ?? '検索…'"
@@ -130,6 +146,7 @@ watch(open, (v) => {
           size="sm"
           autofocus
           class="mb-1"
+          v-bind="nav.inputAttrs.value"
           @keydown="nav.onKeydown"
           @compositionstart="nav.onCompositionStart"
           @compositionend="nav.onCompositionEnd"
@@ -137,10 +154,10 @@ watch(open, (v) => {
         <button
           v-if="showSelf"
           type="button"
-          data-nav-index="0"
+          v-bind="nav.optionAttrs(SELF_KEY)"
           class="w-full text-left text-sm px-2 py-1.5 mb-1 rounded flex items-center gap-2 text-primary"
-          :class="navClass(0)"
-          @mousemove="nav.active.value = 0"
+          :class="navClass(SELF_KEY)"
+          @mousemove="nav.setActive(SELF_KEY)"
           @click="handleSelect(selfValue ?? null)"
         >
           <UIcon name="i-lucide-user-check" class="size-4 shrink-0" />
@@ -148,16 +165,16 @@ watch(open, (v) => {
         </button>
         <div class="overflow-y-auto flex-1 min-h-0">
           <button
-            v-for="(item, i) in filteredItems"
+            v-for="item in filteredItems"
             :key="item.value"
             type="button"
-            :data-nav-index="i + selfOffset"
+            v-bind="nav.optionAttrs(itemKey(item.value))"
             class="w-full text-left text-sm px-2 py-1.5 rounded flex items-center gap-2"
             :class="[
               item.value === current ? 'bg-elevated/80 font-semibold' : '',
-              navClass(i + selfOffset),
+              navClass(itemKey(item.value)),
             ]"
-            @mousemove="nav.active.value = i + selfOffset"
+            @mousemove="nav.setActive(itemKey(item.value))"
             @click="handleSelect(item.value)"
           >
             <UIcon
@@ -172,12 +189,10 @@ watch(open, (v) => {
           <USeparator class="my-1" />
           <button
             type="button"
+            v-bind="nav.optionAttrs(NONE_KEY)"
             class="w-full text-left text-sm px-2 py-1.5 rounded flex items-center gap-2"
-            :class="[
-              current === null ? 'bg-elevated/80 font-semibold' : '',
-              navClass(navValues.length - 1),
-            ]"
-            @mousemove="nav.active.value = navValues.length - 1"
+            :class="[current === null ? 'bg-elevated/80 font-semibold' : '', navClass(NONE_KEY)]"
+            @mousemove="nav.setActive(NONE_KEY)"
             @click="handleSelect(null)"
           >
             <UIcon
