@@ -29,6 +29,16 @@ const filteredItems = computed(() => {
   return props.items.filter((i) => i.label.toLowerCase().includes(q));
 });
 
+// ↑↓ で候補を移動、Enter でクリックと同じ切り替え（複数選ぶので閉じない）
+const nav = useListKeyboardNav(
+  computed(() => filteredItems.value.length),
+  query,
+  (i) => {
+    const item = filteredItems.value[i];
+    if (item) cycle(item.value);
+  },
+);
+
 type ItemState = 'none' | 'include' | 'exclude';
 const stateOf = (value: string): ItemState =>
   include.value.includes(value) ? 'include' : exclude.value.includes(value) ? 'exclude' : 'none';
@@ -64,15 +74,21 @@ const nextActionLabel = (value: string): string => {
         size="sm"
         variant="none"
         autofocus
+        @keydown="nav.onKeydown"
+        @compositionstart="nav.onCompositionStart"
+        @compositionend="nav.onCompositionEnd"
       />
     </div>
-    <div class="max-h-64 overflow-y-auto p-1">
+    <div :ref="nav.listRef" class="max-h-64 overflow-y-auto p-1">
       <button
-        v-for="item in filteredItems"
+        v-for="(item, i) in filteredItems"
         :key="item.value"
         type="button"
-        class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-elevated/50"
+        :data-nav-index="i"
+        class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm"
+        :class="nav.active.value === i ? 'bg-primary/10' : ''"
         :aria-label="`${item.label}: ${nextActionLabel(item.value)}`"
+        @mousemove="nav.active.value = i"
         @click="cycle(item.value)"
       >
         <span class="flex size-4 shrink-0 items-center justify-center">

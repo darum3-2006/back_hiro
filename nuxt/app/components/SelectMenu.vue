@@ -92,8 +92,23 @@ const handleSelect = (value: string | null) => {
   open.value = false;
 };
 
+// ↑↓ / Enter で選ぶ候補の並び（画面の上から順: 自分を割り当て → 候補 → なし）
+const selfOffset = computed(() => (showSelf.value ? 1 : 0));
+const navValues = computed<(string | null)[]>(() => [
+  ...(showSelf.value ? [props.selfValue ?? null] : []),
+  ...filteredItems.value.map((i) => i.value),
+  ...(props.allowNone ? [null] : []),
+]);
+const nav = useListKeyboardNav(
+  computed(() => navValues.value.length),
+  query,
+  (i) => handleSelect(navValues.value[i] ?? null),
+);
+const navClass = (i: number) => (nav.active.value === i ? 'bg-primary/10' : '');
+
 watch(open, (v) => {
   if (!v) query.value = '';
+  nav.reset();
 });
 </script>
 
@@ -107,7 +122,7 @@ watch(open, (v) => {
   <UPopover v-else-if="searchable" v-model:open="open">
     <slot />
     <template #content>
-      <div class="flex flex-col w-64 max-h-80 p-1">
+      <div :ref="nav.listRef" class="flex flex-col w-64 max-h-80 p-1">
         <UInput
           v-model="query"
           :placeholder="searchPlaceholder ?? '検索…'"
@@ -115,11 +130,17 @@ watch(open, (v) => {
           size="sm"
           autofocus
           class="mb-1"
+          @keydown="nav.onKeydown"
+          @compositionstart="nav.onCompositionStart"
+          @compositionend="nav.onCompositionEnd"
         />
         <button
           v-if="showSelf"
           type="button"
-          class="w-full text-left text-sm px-2 py-1.5 mb-1 rounded hover:bg-elevated/60 flex items-center gap-2 text-primary"
+          data-nav-index="0"
+          class="w-full text-left text-sm px-2 py-1.5 mb-1 rounded flex items-center gap-2 text-primary"
+          :class="navClass(0)"
+          @mousemove="nav.active.value = 0"
           @click="handleSelect(selfValue ?? null)"
         >
           <UIcon name="i-lucide-user-check" class="size-4 shrink-0" />
@@ -127,11 +148,16 @@ watch(open, (v) => {
         </button>
         <div class="overflow-y-auto flex-1 min-h-0">
           <button
-            v-for="item in filteredItems"
+            v-for="(item, i) in filteredItems"
             :key="item.value"
             type="button"
-            class="w-full text-left text-sm px-2 py-1.5 rounded hover:bg-elevated/60 flex items-center gap-2"
-            :class="item.value === current ? 'bg-elevated/80 font-semibold' : ''"
+            :data-nav-index="i + selfOffset"
+            class="w-full text-left text-sm px-2 py-1.5 rounded flex items-center gap-2"
+            :class="[
+              item.value === current ? 'bg-elevated/80 font-semibold' : '',
+              navClass(i + selfOffset),
+            ]"
+            @mousemove="nav.active.value = i + selfOffset"
             @click="handleSelect(item.value)"
           >
             <UIcon
@@ -146,8 +172,12 @@ watch(open, (v) => {
           <USeparator class="my-1" />
           <button
             type="button"
-            class="w-full text-left text-sm px-2 py-1.5 rounded hover:bg-elevated/60 flex items-center gap-2"
-            :class="current === null ? 'bg-elevated/80 font-semibold' : ''"
+            class="w-full text-left text-sm px-2 py-1.5 rounded flex items-center gap-2"
+            :class="[
+              current === null ? 'bg-elevated/80 font-semibold' : '',
+              navClass(navValues.length - 1),
+            ]"
+            @mousemove="nav.active.value = navValues.length - 1"
             @click="handleSelect(null)"
           >
             <UIcon
