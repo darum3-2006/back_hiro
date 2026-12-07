@@ -1,5 +1,7 @@
 import type { Ref } from 'vue';
 
+const ACTIVE_CLASS = 'bg-primary/10';
+
 /**
  * 検索欄つきの選択リストのキーボード操作（↑↓ で候補を移動、Enter で選ぶ）。
  * フォーカスは検索欄に置いたまま、候補の「いまの位置」だけを持つ（コンボボックスと同じ操作感）。
@@ -8,16 +10,16 @@ import type { Ref } from 'vue';
  * - 検索語を入れると firstMatchKey（最初に一致した候補）に位置を置く。一致が無ければ位置なし
  *   （「自分を割り当て」「なし」のような検索に関係ない行には置かない）
  * - マウスを動かした候補にも位置を合わせ、リストから出たら位置を消す
- * - IME 変換中・変換確定の ↑↓ / Enter は変換操作なので無視する
+ * - IME 変換中・変換確定の ↑↓ / Enter は変換操作なので無視する（useImeGuard）
+ *
+ * ポップオーバーを開いたときだけ作られるコンポーネントの中で使う（一覧のセルごとに作らない）。
  *
  * 使い方:
  *   const nav = useListKeyboardNav({ keys, firstMatchKey, query, onSelect: (key) => ... });
  *   // template:
- *   //   <UInput v-model="query" v-bind="nav.inputAttrs.value" @keydown="nav.onKeydown"
- *   //     @compositionstart="nav.onCompositionStart" @compositionend="nav.onCompositionEnd" />
- *   //   <div :ref="nav.listRef" role="listbox" @mouseleave="nav.clear">
- *   //     <button v-for="key in keys" v-bind="nav.optionAttrs(key)"
- *   //       :class="nav.isActive(key) && '…'" @mousemove="nav.setActive(key)" />
+ *   //   <UInput v-model="query" v-bind="nav.inputAttrs.value" />
+ *   //   <div v-bind="nav.listAttrs">
+ *   //     <button v-for="key in keys" v-bind="nav.optionAttrs(key)" @click="..." />
  */
 export const useListKeyboardNav = (opts: {
   /** 画面の上から順の行のキー */
@@ -29,90 +31,71 @@ export const useListKeyboardNav = (opts: {
 }) => {
   const { keys, firstMatchKey, query, onSelect } = opts;
   const active = ref<string | null>(null);
-  const list = ref<HTMLElement | null>(null);
   const { isComposing, onCompositionStart, onCompositionEnd } = useImeGuard();
   const idPrefix = useId();
 
-  const listRef = (el: unknown) => {
-    list.value = el instanceof HTMLElement ? el : null;
+  const indexOf = computed(() => new Map(keys.value.map((k, i) => [k, i])));
+  const optionId = (key: string) => `${idPrefix}-opt-${indexOf.value.get(key) ?? -1}`;
+
+  // 検索語が変わったら最初に一致した候補へ。空欄に戻したら位置なし。
+  // 候補が入れ替わって指していた行が消えたときも同じく置き直す
+  const resetToFirstMatch = () => {
+    active.value = query.value.trim() ? firstMatchKey.value : null;
   };
-
-  const hasQuery = () => query.value.trim() !== '';
-
-  // 検索語が変わったら最初に一致した候補へ。空欄に戻したら位置なし
-  watch(query, () => {
-    active.value = hasQuery() ? firstMatchKey.value : null;
-  });
-  // 候補が入れ替わったとき（読み込み・絞り込み）、指していた行が消えたら置き直す
-  watch(keys, (ks) => {
-    if (active.value !== null && ks.includes(active.value)) return;
-    active.value = hasQuery() ? firstMatchKey.value : null;
+  watch(query, resetToFirstMatch);
+  watch(keys, () => {
+    if (active.value === null || !indexOf.value.has(active.value)) resetToFirstMatch();
   });
 
-  const optionId = (key: string) => `${idPrefix}-opt-${keys.value.indexOf(key)}`;
-
-  const scrollIntoView = () => {
-    const key = active.value;
-    if (key === null) return;
-    nextTick(() => {
-      list.value?.querySelector(`[id="${optionId(key)}"]`)?.scrollIntoView({ block: 'nearest' });
-    });
+  const setActive = (key: string | null, scroll = false) => {
+    active.value = key;
+    if (scroll && key !== null) {
+      nextTick(() => document.getElementById(optionId(key))?.scrollIntoView({ block: 'nearest' }));
+    }
   };
 
   const move = (delta: 1 | -1) => {
-    const ks = keys.value;
-    const n = ks.length;
+    const n = keys.value.length;
     if (n === 0) return;
-    const i = active.value === null ? -1 : ks.indexOf(active.value);
+    const i = active.value === null ? -1 : (indexOf.value.get(active.value) ?? -1);
     // 位置なしからは ↓ で先頭、↑ で末尾へ。端では反対側に回る
     const next = i < 0 ? (delta === 1 ? 0 : n - 1) : (i + delta + n) % n;
-    active.value = ks[next] ?? null;
-    scrollIntoView();
+    setActive(keys.value[next] ?? null, true);
   };
 
   const onKeydown = (e: KeyboardEvent) => {
-    // keyCode 229: Safari では変換確定の Enter が compositionend の後に isComposing=false で届く
-    if (isComposing(e) || e.keyCode === 229) return;
+    if (isComposing(e)) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       move(e.key === 'ArrowDown' ? 1 : -1);
-    } else if (e.key === 'Enter' && active.value !== null && keys.value.includes(active.value)) {
+    } else if (e.key === 'Enter' && active.value !== null) {
       e.preventDefault();
       onSelect(active.value);
     }
   };
 
-  const isActive = (key: string) => active.value === key;
-  const setActive = (key: string) => {
-    active.value = key;
-  };
-  /** 位置を消す（開き直したとき・マウスがリストから出たとき） */
-  const clear = () => {
-    active.value = null;
-  };
+  /** 位置を消す（マウスがリストから出たとき） */
+  const clear = () => setActive(null);
 
-  /** 検索欄に付ける属性（読み上げで、いまの位置の候補を伝える） */
+  /** 検索欄に付ける属性とキー操作（読み上げで、いまの位置の候補を伝える） */
   const inputAttrs = computed(() => ({
     role: 'combobox',
     'aria-expanded': true,
     'aria-activedescendant': active.value === null ? undefined : optionId(active.value),
+    onKeydown,
+    onCompositionstart: onCompositionStart,
+    onCompositionend: onCompositionEnd,
   }));
-  /** 候補の行に付ける属性 */
+  /** 候補を並べる要素に付ける属性 */
+  const listAttrs = { role: 'listbox', onMouseleave: clear };
+  /** 候補の行に付ける属性（位置の強調・マウスでの位置合わせを含む） */
   const optionAttrs = (key: string) => ({
     id: optionId(key),
     role: 'option',
-    'aria-selected': isActive(key),
+    'aria-selected': active.value === key,
+    class: active.value === key ? ACTIVE_CLASS : undefined,
+    onMousemove: () => setActive(key),
   });
 
-  return {
-    listRef,
-    onKeydown,
-    onCompositionStart,
-    onCompositionEnd,
-    isActive,
-    setActive,
-    clear,
-    inputAttrs,
-    optionAttrs,
-  };
+  return { inputAttrs, listAttrs, optionAttrs };
 };

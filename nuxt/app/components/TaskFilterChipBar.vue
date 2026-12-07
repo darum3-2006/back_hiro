@@ -51,6 +51,14 @@ const addFilter = (key: string) => {
   addQuery.value = '';
 };
 
+// 「フィルタを追加」の一覧も ↑↓ で移動、Enter で追加できるようにする
+const addNav = useListKeyboardNav({
+  keys: computed(() => addableMatches.value.map((f) => f.key)),
+  firstMatchKey: computed(() => addableMatches.value[0]?.key ?? null),
+  query: addQuery,
+  onSelect: addFilter,
+});
+
 const removeFilter = (key: string) => {
   const target = chipFilters.find((f) => f.key === key);
   target?.clear();
@@ -138,14 +146,16 @@ const clearAll = () => {
             size="sm"
             variant="none"
             autofocus
+            v-bind="addNav.inputAttrs.value"
           />
         </div>
-        <div class="max-h-72 overflow-y-auto p-1">
+        <div class="max-h-72 overflow-y-auto p-1" v-bind="addNav.listAttrs">
           <button
             v-for="f in addableMatches"
             :key="f.key"
             type="button"
-            class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-elevated/50"
+            class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm"
+            v-bind="addNav.optionAttrs(f.key)"
             @click="addFilter(f.key)"
           >
             <UIcon
