@@ -47,6 +47,14 @@ const cycle = (value: string) => {
   exclude.value = state === 'include' ? [...exc, value] : exc;
 };
 
+// ↑↓ で候補を移動、Enter でクリックと同じ切り替え（複数選ぶので閉じない）
+const nav = useListKeyboardNav({
+  keys: computed(() => filteredItems.value.map((i) => i.value)),
+  firstMatchKey: computed(() => filteredItems.value[0]?.value ?? null),
+  query,
+  onSelect: cycle,
+});
+
 const nextActionLabel = (value: string): string => {
   const state = stateOf(value);
   if (!props.triState) return state === 'include' ? '選択を解除' : '絞り込みに追加';
@@ -64,15 +72,17 @@ const nextActionLabel = (value: string): string => {
         size="sm"
         variant="none"
         autofocus
+        v-bind="nav.inputAttrs.value"
       />
     </div>
-    <div class="max-h-64 overflow-y-auto p-1">
+    <div class="max-h-64 overflow-y-auto p-1" v-bind="nav.listAttrs">
       <button
         v-for="item in filteredItems"
         :key="item.value"
         type="button"
-        class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-elevated/50"
+        class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm"
         :aria-label="`${item.label}: ${nextActionLabel(item.value)}`"
+        v-bind="nav.optionAttrs(item.value)"
         @click="cycle(item.value)"
       >
         <span class="flex size-4 shrink-0 items-center justify-center">

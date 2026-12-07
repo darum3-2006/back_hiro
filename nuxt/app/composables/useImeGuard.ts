@@ -4,6 +4,8 @@
  *
  * keydown 時点では compositionend より前なので composing フラグは true のまま。
  * ブラウザ差を吸収するため `e.isComposing` も併用する。
+ * Safari は変換確定・取消のキーを compositionend の後に isComposing=false で送るため、
+ * IME が処理したキーを示す keyCode 229 も変換中として扱う。
  *
  * 使い方:
  *   const { onCompositionStart, onCompositionEnd, onEnter, onEscape } = useImeGuard();
@@ -19,7 +21,8 @@ export const useImeGuard = () => {
   const onCompositionEnd = () => {
     composing.value = false;
   };
-  const isComposing = (e: KeyboardEvent): boolean => composing.value || e.isComposing;
+  const isComposing = (e: KeyboardEvent): boolean =>
+    composing.value || e.isComposing || e.keyCode === 229;
 
   /** IME 変換確定の Enter を無視して fn を実行するハンドラを返す。 */
   const onEnter = (fn: () => void) => (e: KeyboardEvent) => {
