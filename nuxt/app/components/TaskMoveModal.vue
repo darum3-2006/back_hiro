@@ -42,8 +42,9 @@ const NONE = '__none__';
 const form = reactive({
   statusCode: '',
   priorityCode: NONE,
-  assigneeMemberId: NONE,
-  requesterMemberId: NONE,
+  // 担当者・依頼者は SelectMenu（null = なし）で選ぶので、NONE ではなく null で持つ
+  assigneeMemberId: null as string | null,
+  requesterMemberId: null as string | null,
 });
 
 // 開き直したら最初から（前に選んだ移動先や確認のチェックを持ち越さない）
@@ -69,8 +70,8 @@ watch(targetProjectId, async (to) => {
     preview.value = pv;
     form.statusCode = pv.defaults.statusCode;
     form.priorityCode = pv.defaults.priorityCode ?? NONE;
-    form.assigneeMemberId = pv.defaults.assigneeMemberId ?? NONE;
-    form.requesterMemberId = pv.defaults.requesterMemberId ?? NONE;
+    form.assigneeMemberId = pv.defaults.assigneeMemberId;
+    form.requesterMemberId = pv.defaults.requesterMemberId;
   } catch (e) {
     const message = (e as { data?: { message?: string } }).data?.message;
     toast.add({ title: '移動先を確認できませんでした', description: message, color: 'error' });
@@ -84,6 +85,8 @@ const withNone = (items: { value: string; label: string }[], noneLabel: string) 
   { value: NONE, label: noneLabel },
   ...items,
 ];
+
+type PersonKey = 'assigneeMemberId' | 'requesterMemberId';
 
 /** 担当者・依頼者の選択欄（検索つき）。form のキー・見出し・候補・「なし」の表示名 */
 const personFields = computed(() => {
@@ -105,11 +108,12 @@ const personFields = computed(() => {
   ];
 });
 
-const personLabel = (
-  items: { value: string; label: string }[],
-  value: string,
-  noneLabel: string,
-) => (value === NONE ? noneLabel : (items.find((i) => i.value === value)?.label ?? noneLabel));
+/** 選択欄のボタンに出す名前（未選択は「なし」の表示名） */
+const personLabel = (f: {
+  key: PersonKey;
+  items: { value: string; label: string }[];
+  noneLabel: string;
+}) => f.items.find((i) => i.value === form[f.key])?.label ?? f.noneLabel;
 
 /**
  * 移動で失われるもの。サーバの事前確認（タグ・コメント等）と、ダイアログで選んだ値
@@ -119,8 +123,8 @@ const losses = computed<string[]>(() => {
   const pv = preview.value;
   if (!pv) return [];
   const list: string[] = [];
-  const lostPerson = (label: string, name: string | null, chosen: string) => {
-    if (name && chosen === NONE)
+  const lostPerson = (label: string, name: string | null, chosen: string | null) => {
+    if (name && chosen === null)
       list.push(`${label}「${name}」は移動先のメンバーでないため外れます`);
   };
   lostPerson('担当者', pv.source.assigneeName, form.assigneeMemberId);
@@ -156,18 +160,25 @@ const canMove = computed(
   () => !!preview.value && !!form.statusCode && confirmed.value && !moving.value,
 );
 
+// 確認した後で付け替えを変え、失われるものが変わったら、確認し直してもらう
+watch(
+  () => losses.value.join('\n'),
+  () => {
+    confirmed.value = false;
+  },
+);
+
 const move = async () => {
   const pv = preview.value;
   if (!pv || !canMove.value) return;
   moving.value = true;
   try {
-    const orNull = (v: string) => (v === NONE ? null : v);
     const res = await apiMoveTask(api, props.task.projectId, props.task.id, {
       targetProjectId: pv.target.id,
       statusCode: form.statusCode,
-      priorityCode: orNull(form.priorityCode),
-      assigneeMemberId: orNull(form.assigneeMemberId),
-      requesterMemberId: orNull(form.requesterMemberId),
+      priorityCode: form.priorityCode === NONE ? null : form.priorityCode,
+      assigneeMemberId: form.assigneeMemberId,
+      requesterMemberId: form.requesterMemberId,
     });
     toast.add({
       title: `${pv.target.name} へ移動しました`,
@@ -234,13 +245,13 @@ const move = async () => {
             <UFormField v-for="f in personFields" :key="f.key" :label="f.label">
               <SelectMenu
                 :items="f.items"
-                :current="form[f.key] === NONE ? null : form[f.key]"
+                :current="form[f.key]"
                 allow-none
                 :none-label="f.noneLabel"
                 default-icon="i-lucide-user"
                 searchable
                 search-placeholder="名前で検索…"
-                @select="(v: string | null) => (form[f.key] = v ?? NONE)"
+                @select="(v: string | null) => (form[f.key] = v)"
               >
                 <UButton
                   color="neutral"
@@ -248,7 +259,7 @@ const move = async () => {
                   trailing-icon="i-lucide-chevron-down"
                   block
                   class="justify-between font-normal"
-                  :label="personLabel(f.items, form[f.key], f.noneLabel)"
+                  :label="personLabel(f)"
                 />
               </SelectMenu>
             </UFormField>
