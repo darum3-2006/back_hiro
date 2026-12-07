@@ -121,6 +121,8 @@ const submit = async () => {
             allow-none
             none-label="紐付けなし"
             default-icon="i-lucide-user"
+            searchable
+            search-placeholder="名前で検索…"
             @select="(c: string | null) => (draft.userId = c)"
           >
             <UButton
