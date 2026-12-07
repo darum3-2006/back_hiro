@@ -85,6 +85,32 @@ const withNone = (items: { value: string; label: string }[], noneLabel: string) 
   ...items,
 ];
 
+/** 担当者・依頼者の選択欄（検索つき）。form のキー・見出し・候補・「なし」の表示名 */
+const personFields = computed(() => {
+  const pv = preview.value;
+  if (!pv) return [];
+  return [
+    {
+      key: 'assigneeMemberId' as const,
+      label: '担当者',
+      items: pv.options.assignees,
+      noneLabel: '担当者なし',
+    },
+    {
+      key: 'requesterMemberId' as const,
+      label: '依頼者',
+      items: pv.options.requesters,
+      noneLabel: 'なし',
+    },
+  ];
+});
+
+const personLabel = (
+  items: { value: string; label: string }[],
+  value: string,
+  noneLabel: string,
+) => (value === NONE ? noneLabel : (items.find((i) => i.value === value)?.label ?? noneLabel));
+
 /**
  * 移動で失われるもの。サーバの事前確認（タグ・コメント等）と、ダイアログで選んだ値
  * （優先度・担当者・依頼者を「なし」にした等）を合わせて、実際に失われるものだけを並べる。
@@ -204,21 +230,27 @@ const move = async () => {
                 class="w-full"
               />
             </UFormField>
-            <UFormField label="担当者">
-              <USelect
-                v-model="form.assigneeMemberId"
-                :items="withNone(preview.options.assignees, '担当者なし')"
-                value-key="value"
-                class="w-full"
-              />
-            </UFormField>
-            <UFormField label="依頼者">
-              <USelect
-                v-model="form.requesterMemberId"
-                :items="withNone(preview.options.requesters, 'なし')"
-                value-key="value"
-                class="w-full"
-              />
+            <!-- 人は数が多いので、タスク詳細と同じ検索つきの選択欄にする -->
+            <UFormField v-for="f in personFields" :key="f.key" :label="f.label">
+              <SelectMenu
+                :items="f.items"
+                :current="form[f.key] === NONE ? null : form[f.key]"
+                allow-none
+                :none-label="f.noneLabel"
+                default-icon="i-lucide-user"
+                searchable
+                search-placeholder="名前で検索…"
+                @select="(v: string | null) => (form[f.key] = v ?? NONE)"
+              >
+                <UButton
+                  color="neutral"
+                  variant="outline"
+                  trailing-icon="i-lucide-chevron-down"
+                  block
+                  class="justify-between font-normal"
+                  :label="personLabel(f.items, form[f.key], f.noneLabel)"
+                />
+              </SelectMenu>
             </UFormField>
           </div>
 
