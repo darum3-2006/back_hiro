@@ -78,7 +78,7 @@ describe('TasksService', () => {
   } as Task;
 
   let statusesRepo: jest.Mocked<Pick<Repository<TaskStatus>, 'findOne' | 'find'>>;
-  let subtasksRepo: jest.Mocked<Pick<Repository<Subtask>, 'count'>>;
+  let subtasksRepo: jest.Mocked<Pick<Repository<Subtask>, 'count' | 'createQueryBuilder'>>;
   let membersRepo: jest.Mocked<Pick<Repository<ProjectMember>, 'find' | 'findOne'>>;
   let slack: {
     notifyTaskCreated: jest.Mock;
@@ -224,7 +224,7 @@ describe('TasksService', () => {
         },
         {
           provide: getRepositoryToken(Subtask),
-          useValue: { count: jest.fn().mockResolvedValue(0) },
+          useValue: { count: jest.fn().mockResolvedValue(0), createQueryBuilder: jest.fn() },
         },
         { provide: ProjectsService, useValue: projects },
         { provide: AuditService, useValue: audit },
@@ -896,6 +896,11 @@ describe('TasksService', () => {
       getRawMany: jest.fn().mockResolvedValue(rows),
     });
 
+    beforeEach(() => {
+      // 既定ではサブタスクは 0 件
+      subtasksRepo.createQueryBuilder.mockReturnValue(mkQb([]) as never);
+    });
+
     it('閲覧できるプロジェクトが 0 件なら DB を引かない', async () => {
       const result = await service.listDueTasks(tenantId, [], {
         dateField: 'deadline',
@@ -947,6 +952,79 @@ describe('TasksService', () => {
 
       expect(qb.andWhere).toHaveBeenCalledWith('p.archived_at IS NULL');
       expect(qb.andWhere).toHaveBeenCalledWith('s.is_terminal = false');
+    });
+
+    it('基準日付が期限なら、未完了のサブタスクも混ぜて基準日 → 連番 → 親タスク先の順に並べる', async () => {
+      tasksRepo.createQueryBuilder.mockReturnValue(
+        mkQb([
+          { shortCode: 'a', seq: '3', targetDate: '2026-01-05', isOverdue: 1, projectId: 'p1' },
+          { shortCode: 'b', seq: '1', targetDate: '2026-12-31', isOverdue: 0, projectId: 'p1' },
+        ]) as never,
+      );
+      const stQb = mkQb([
+        {
+          subtaskId: 'st1',
+          subtaskTitle: '結合テスト',
+          shortCode: 'a',
+          seq: '3',
+          targetDate: '2026-01-05',
+          isOverdue: 1,
+          projectId: 'p1',
+        },
+        {
+          subtaskId: 'st2',
+          subtaskTitle: 'レビュー',
+          shortCode: 'c',
+          seq: '2',
+          targetDate: '2026-01-01',
+          isOverdue: 1,
+          projectId: 'p1',
+        },
+      ]);
+      subtasksRepo.createQueryBuilder.mockReturnValue(stQb as never);
+
+      const result = await service.listDueTasks(tenantId, null, {
+        dateField: 'deadline',
+        dueSoonDays: 7,
+      });
+
+      expect(result.overdue.map((t) => [t.shortCode, t.subtask?.id ?? null])).toEqual([
+        ['c', 'st2'],
+        ['a', null],
+        ['a', 'st1'],
+      ]);
+      expect(result.overdue[0]).toEqual({
+        shortCode: 'c',
+        seq: 2,
+        targetDate: '2026-01-01',
+        projectId: 'p1',
+        subtask: { id: 'st2', title: 'レビュー' },
+      });
+      expect(result.dueSoon.map((t) => t.shortCode)).toEqual(['b']);
+      expect(stQb.andWhere).toHaveBeenCalledWith('st.done = false');
+      expect(stQb.andWhere).toHaveBeenCalledWith('s.is_terminal = false');
+      expect(stQb.andWhere).toHaveBeenCalledWith('p.archived_at IS NULL');
+      expect(stQb.where).toHaveBeenCalledWith('p.tenant_id = :tenantId', { tenantId });
+    });
+
+    it('閲覧できるプロジェクトでサブタスクも絞る', async () => {
+      tasksRepo.createQueryBuilder.mockReturnValue(mkQb([]) as never);
+      const stQb = mkQb([]);
+      subtasksRepo.createQueryBuilder.mockReturnValue(stQb as never);
+
+      await service.listDueTasks(tenantId, ['p1'], { dateField: 'deadline', dueSoonDays: 7 });
+
+      expect(stQb.andWhere).toHaveBeenCalledWith('st.project_id IN (:...accessibleProjectIds)', {
+        accessibleProjectIds: ['p1'],
+      });
+    });
+
+    it('基準日付が期限以外ならサブタスクを引かない', async () => {
+      tasksRepo.createQueryBuilder.mockReturnValue(mkQb([]) as never);
+
+      await service.listDueTasks(tenantId, null, { dateField: 'plannedRelease', dueSoonDays: 7 });
+
+      expect(subtasksRepo.createQueryBuilder).not.toHaveBeenCalled();
     });
 
     it('期限間近日数は 1〜30 に丸める', async () => {
