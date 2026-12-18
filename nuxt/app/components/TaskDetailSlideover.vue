@@ -398,6 +398,12 @@ const saveLink = () => {
   editingLinkIndex.value = null;
 };
 
+// リンク欄の Enter/ESC も IME ガードする（ラベルの変換確定の Enter で保存されないように）。
+// 内容欄と composing フラグを共有しないよう、別のインスタンスにする
+const linkIme = useImeGuard();
+const onLinkEnter = linkIme.onEnter(saveLink);
+const onLinkEscape = linkIme.onEscape(cancelLinkEdit);
+
 const deleteLink = (index: number) => {
   if (!props.task) return;
   const next = props.task.links.filter((_, i) => i !== index);
@@ -898,16 +904,20 @@ const onEscapeKeyDown = useDialogImeEscapeGuard(() => props.open);
                   v-model="linkEditBuffer.label"
                   placeholder="ラベル"
                   class="w-32"
-                  @keydown.enter.prevent="saveLink"
-                  @keydown.escape.prevent="cancelLinkEdit"
+                  @compositionstart="linkIme.onCompositionStart"
+                  @compositionend="linkIme.onCompositionEnd"
+                  @keydown.enter="onLinkEnter"
+                  @keydown.escape="onLinkEscape"
                 />
                 <UInput
                   v-model="linkEditBuffer.url"
                   placeholder="https://..."
                   class="flex-1"
                   @paste="onLinkUrlPaste"
-                  @keydown.enter.prevent="saveLink"
-                  @keydown.escape.prevent="cancelLinkEdit"
+                  @compositionstart="linkIme.onCompositionStart"
+                  @compositionend="linkIme.onCompositionEnd"
+                  @keydown.enter="onLinkEnter"
+                  @keydown.escape="onLinkEscape"
                 />
                 <UButton
                   size="xs"
@@ -968,15 +978,19 @@ const onEscapeKeyDown = useDialogImeEscapeGuard(() => props.open);
                 placeholder="https://..."
                 class="flex-1"
                 @paste="onLinkUrlPaste"
-                @keydown.enter.prevent="saveLink"
-                @keydown.escape.prevent="cancelLinkEdit"
+                @compositionstart="linkIme.onCompositionStart"
+                @compositionend="linkIme.onCompositionEnd"
+                @keydown.enter="onLinkEnter"
+                @keydown.escape="onLinkEscape"
               />
               <UInput
                 v-model="linkEditBuffer.label"
                 placeholder="ラベル"
                 class="w-32 order-first"
-                @keydown.enter.prevent="saveLink"
-                @keydown.escape.prevent="cancelLinkEdit"
+                @compositionstart="linkIme.onCompositionStart"
+                @compositionend="linkIme.onCompositionEnd"
+                @keydown.enter="onLinkEnter"
+                @keydown.escape="onLinkEscape"
               />
               <UButton
                 size="xs"

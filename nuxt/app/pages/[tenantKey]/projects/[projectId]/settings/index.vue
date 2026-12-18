@@ -123,6 +123,12 @@ watch(
   { immediate: true },
 );
 
+// 入力欄の Enter/ESC は IME ガードする（変換確定の Enter で保存、変換取消の ESC で
+// 編集取消にならないように）
+const ime = useImeGuard();
+const onEditEnter = ime.onEnter(() => void commitEdit());
+const onEditEscape = ime.onEscape(cancelEdit);
+
 const saveKpiLabel = async (n: KpiIndex) => {
   if (!project.value) return;
   const next = kpiLabelDrafts.value[n].trim() || null;
@@ -134,6 +140,8 @@ const saveKpiLabel = async (n: KpiIndex) => {
     toastSaveError('KPI の名前を保存できませんでした', e);
   }
 };
+
+const onKpiLabelEnter = (n: KpiIndex) => ime.onEnter(() => void saveKpiLabel(n));
 
 // ===== テーマ色 =====
 const changeColor = async (color: MasterColor | null) => {
@@ -167,6 +175,8 @@ const saveWebhook = async () => {
     savingWebhook.value = false;
   }
 };
+
+const onWebhookEnter = ime.onEnter(() => void saveWebhook());
 
 const clearWebhook = async () => {
   savingWebhook.value = true;
@@ -242,8 +252,10 @@ const performArchive = async () => {
         autofocus
         class="w-full"
         @blur="commitEdit"
-        @keydown.enter.prevent="commitEdit"
-        @keydown.escape.prevent="cancelEdit"
+        @compositionstart="ime.onCompositionStart"
+        @compositionend="ime.onCompositionEnd"
+        @keydown.enter="onEditEnter"
+        @keydown.escape="onEditEscape"
       />
       <button
         v-else
@@ -269,7 +281,9 @@ const performArchive = async () => {
         autoresize
         class="w-full"
         @blur="commitEdit"
-        @keydown.escape.prevent="cancelEdit"
+        @compositionstart="ime.onCompositionStart"
+        @compositionend="ime.onCompositionEnd"
+        @keydown.escape="onEditEscape"
       />
       <button
         v-else
@@ -320,7 +334,9 @@ const performArchive = async () => {
             :aria-label="`KPI${n} の名前`"
             class="flex-1"
             @blur="saveKpiLabel(n)"
-            @keydown.enter.prevent="saveKpiLabel(n)"
+            @compositionstart="ime.onCompositionStart"
+            @compositionend="ime.onCompositionEnd"
+            @keydown.enter="onKpiLabelEnter(n)($event)"
           />
         </div>
         <p class="text-xs text-dimmed">
@@ -396,7 +412,9 @@ const performArchive = async () => {
                   ? '再入力で変更（https://hooks.slack.com/services/…）'
                   : 'https://hooks.slack.com/services/…'
               "
-              @keydown.enter.prevent="saveWebhook"
+              @compositionstart="ime.onCompositionStart"
+              @compositionend="ime.onCompositionEnd"
+              @keydown.enter="onWebhookEnter"
             />
             <UButton
               color="neutral"
