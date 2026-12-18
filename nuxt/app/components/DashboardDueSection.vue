@@ -90,14 +90,36 @@ const toneClass = computed(() => TONE_CLASS[props.tone]);
         </button>
 
         <ul class="divide-y divide-default">
-          <li v-for="t in visibleTasks(g)" :key="t.shortCode">
+          <li
+            v-for="t in visibleTasks(g)"
+            :key="t.subtask ? `subtask:${t.subtask.id}` : t.shortCode"
+          >
             <NuxtLink
               :to="taskLink(t)"
               class="flex items-center gap-2 px-3 py-1.5 hover:bg-elevated/40"
             >
               <span class="shrink-0 text-xs tabular-nums text-dimmed">#{{ t.seq }}</span>
-              <span class="truncate text-sm">{{ t.content }}</span>
+              <!-- サブタスクは「親タスク名 › サブタスク名」。親名は補足なので薄く、先に省略させる -->
+              <template v-if="t.subtask">
+                <span class="min-w-0 max-w-[40%] truncate text-xs text-muted" :title="t.content">
+                  {{ t.content }}
+                </span>
+                <UIcon name="i-lucide-chevron-right" class="size-3 shrink-0 text-dimmed" />
+                <span class="truncate text-sm">{{ t.subtask.title }}</span>
+              </template>
+              <span v-else class="truncate text-sm">{{ t.content }}</span>
+              <!-- サブタスクはステータスを持たないので、ステータスの代わりに種別を出す -->
               <UBadge
+                v-if="t.subtask"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                icon="i-lucide-list-checks"
+                label="サブタスク"
+                class="ml-auto shrink-0"
+              />
+              <UBadge
+                v-else
                 :color="t.statusColor"
                 variant="subtle"
                 size="sm"

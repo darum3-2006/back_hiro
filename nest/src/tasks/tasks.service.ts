@@ -103,6 +103,11 @@ export interface DashboardTaskResponse extends MyTaskResponse {
   targetDate: string;
   /** 担当メンバーの表示名。未割り当てなら null */
   assigneeName: string | null;
+  /**
+   * サブタスクの行のときだけ付く。そのとき shortCode / seq / content / ステータスは
+   * 親タスクの値（行を開くと親タスクの詳細が開く）、担当と targetDate はサブタスク自身の値。
+   */
+  subtask?: { id: string; title: string };
 }
 
 /**
@@ -525,13 +530,99 @@ export class TasksService {
         assigneeName: string | null;
       }>();
 
+    // サブタスクは期限しか持たないので、基準日付が期限のときだけ混ぜる
+    // （他の基準の一覧に期限の日付が並ぶと、行の日付が何の値か読めなくなるため）
+    const subtaskRows =
+      options.dateField === 'deadline'
+        ? await this.listDueSubtaskRows(tenantId, accessibleProjectIds, days)
+        : [];
+
+    const items = [...rows, ...subtaskRows]
+      .map(({ isOverdue, ...r }): { isOverdue: boolean; task: DashboardTaskResponse } => ({
+        isOverdue: Number(isOverdue) === 1,
+        task: { ...r, seq: Number(r.seq) },
+      }))
+      // タスクとサブタスクを合わせて、基準日の古い順 → 連番 → 親タスクを先に並べる
+      .sort(
+        (a, b) =>
+          a.task.targetDate.localeCompare(b.task.targetDate) ||
+          a.task.seq - b.task.seq ||
+          Number(Boolean(a.task.subtask)) - Number(Boolean(b.task.subtask)),
+      );
+
     const overdue: DashboardTaskResponse[] = [];
     const dueSoon: DashboardTaskResponse[] = [];
-    for (const { isOverdue, ...r } of rows) {
-      const task: DashboardTaskResponse = { ...r, seq: Number(r.seq) };
-      (Number(isOverdue) === 1 ? overdue : dueSoon).push(task);
-    }
+    for (const { isOverdue, task } of items) (isOverdue ? overdue : dueSoon).push(task);
     return { overdue, dueSoon };
+  }
+
+  /**
+   * ダッシュボード用：期限切れ / 期限間近のサブタスク（未完了・期限あり）。
+   * 親タスクが終端ステータスなら対象外（親ごと片付いたものは遅れていない）。
+   * 返す形は listDueTasks の行と揃え、親タスクの値で埋めたうえで subtask を添える。
+   */
+  private async listDueSubtaskRows(
+    tenantId: string,
+    accessibleProjectIds: string[] | null,
+    days: number,
+  ) {
+    const rows = await this.subtasks
+      .createQueryBuilder('st')
+      .innerJoin('st.task', 't')
+      .innerJoin('t.project', 'p')
+      .innerJoin(TaskStatus, 's', 's.project_id = t.project_id AND s.code = t.status_code')
+      .leftJoin(ProjectMember, 'am', 'am.id = st.assignee_member_id AND am.deleted_at IS NULL')
+      .where('p.tenant_id = :tenantId', { tenantId })
+      .andWhere('p.archived_at IS NULL')
+      .andWhere('t.deleted_at IS NULL')
+      .andWhere('s.is_terminal = false')
+      .andWhere('st.done = false')
+      .andWhere('st.deadline IS NOT NULL')
+      .andWhere('st.deadline <= DATE_ADD(CURDATE(), INTERVAL :days DAY)', { days })
+      .andWhere(
+        accessibleProjectIds === null ? '1 = 1' : 'st.project_id IN (:...accessibleProjectIds)',
+        accessibleProjectIds === null ? {} : { accessibleProjectIds },
+      )
+      .select([
+        'st.id AS subtaskId',
+        'st.title AS subtaskTitle',
+        't.short_code AS shortCode',
+        't.seq AS seq',
+        't.content AS content',
+        't.status_code AS statusCode',
+        's.label AS statusLabel',
+        's.color AS statusColor',
+        't.priority_code AS priorityCode',
+        // 行の期限はサブタスク自身の値（日付だけ見せるので 'YYYY-MM-DD' に固定）
+        "DATE_FORMAT(st.deadline, '%Y-%m-%d') AS deadline",
+        "DATE_FORMAT(st.deadline, '%Y-%m-%d') AS targetDate",
+        '(st.deadline < CURDATE()) AS isOverdue',
+        't.project_id AS projectId',
+        'p.name AS projectName',
+        'am.display_name AS assigneeName',
+      ])
+      .getRawMany<{
+        subtaskId: string;
+        subtaskTitle: string;
+        shortCode: string;
+        seq: number;
+        content: string;
+        statusCode: string;
+        statusLabel: string;
+        statusColor: string;
+        priorityCode: string | null;
+        deadline: string | null;
+        targetDate: string;
+        isOverdue: number;
+        projectId: string;
+        projectName: string;
+        assigneeName: string | null;
+      }>();
+
+    return rows.map(({ subtaskId, subtaskTitle, ...r }) => ({
+      ...r,
+      subtask: { id: subtaskId, title: subtaskTitle },
+    }));
   }
 
   /**
