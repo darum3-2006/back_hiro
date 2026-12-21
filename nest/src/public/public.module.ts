@@ -5,6 +5,7 @@ import { DepartmentsModule } from '../departments/departments.module';
 import { MastersModule } from '../masters/masters.module';
 import { MembersModule } from '../members/members.module';
 import { ProjectsModule } from '../projects/projects.module';
+import { SubtasksModule } from '../subtasks/subtasks.module';
 import { TasksModule } from '../tasks/tasks.module';
 import { UsersModule } from '../users/users.module';
 import { DocsController } from './docs.controller';
@@ -12,6 +13,7 @@ import { PublicCommentsController } from './public-comments.controller';
 import { PublicDepartmentsController } from './public-departments.controller';
 import { PublicMastersController } from './public-masters.controller';
 import { PublicProjectsController } from './public-projects.controller';
+import { PublicSubtasksController } from './public-subtasks.controller';
 import { PublicTaskLookupController } from './public-task-lookup.controller';
 import { PublicTasksController } from './public-tasks.controller';
 
@@ -28,12 +30,14 @@ import { PublicTasksController } from './public-tasks.controller';
     MembersModule,
     DepartmentsModule,
     CommentsModule,
+    SubtasksModule,
   ],
   controllers: [
     DocsController,
     PublicProjectsController,
     PublicTasksController,
     PublicCommentsController,
+    PublicSubtasksController,
     PublicTaskLookupController,
     PublicMastersController,
     PublicDepartmentsController,
