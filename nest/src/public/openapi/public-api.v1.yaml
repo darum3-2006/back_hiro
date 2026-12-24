@@ -466,7 +466,7 @@ paths:
       tags: [Tasks]
       summary: タスクのサブタスク一覧
       description: |
-        タスクのサブタスクを、画面と同じ並び順（position の昇順）で取得する。参照のみ。
+        タスクのサブタスクを、画面と同じ並び順（position の昇順）で取得する。
         担当者の表示名は assigneeMemberId をメンバー一覧（GET /projects/{key}/members）の id と、
         フラグ名は flagCodes をフラグ一覧（GET /projects/{key}/flags）の code と突き合わせて解決する。
         完了件数（例: 2/6）は done を数えて求める。サブタスクが無いタスクは空配列を返す。
@@ -485,6 +485,114 @@ paths:
                   $ref: '#/components/schemas/Subtask'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+    post:
+      tags: [Tasks]
+      summary: サブタスクの作成
+      description: |
+        タスクにサブタスクを追加する。並び順は親タスク内の末尾になる。
+        API キーの持ち主がプロジェクトのメンバーでない場合は 403（画面と同じく、書き込みはメンバーだけ）。
+        画面からの追加と同じく、親タスクの変更履歴に残り、Slack 通知・担当者へのアプリ内通知も届く。
+        次の場合は 400:
+        - 親タスクが完了（終端ステータス）している
+        - プロジェクトがアーカイブ済み
+        - assigneeMemberId がプロジェクトのメンバーでない
+      operationId: createTaskSubtask
+      parameters:
+        - $ref: '#/components/parameters/ProjectKey'
+        - $ref: '#/components/parameters/TaskSeq'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubtaskCreate'
+      responses:
+        '201':
+          description: 作成したサブタスク
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subtask'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/projects/{key}/tasks/{seq}/subtasks/{subtaskId}:
+    patch:
+      tags: [Tasks]
+      summary: サブタスクの更新
+      description: |
+        サブタスクを部分更新する。送った項目だけ変わり、flagCodes は送った配列で全置換する。
+        担当・期限・メモは null を送ると外せる。完了にするには `{"done": true}` を送る。
+        API キーの持ち主がプロジェクトのメンバーでない場合は 403。
+        画面と同じく、完了・未完了の切り替えだけが親タスクの変更履歴に残り、Slack 通知も届く。
+        担当を変えると、新しい担当者にアプリ内通知が届く。
+        次の場合は 400:
+        - 親タスクが完了（終端ステータス）している間に、未完了に戻そうとした
+        - assigneeMemberId がプロジェクトのメンバーでない
+        subtaskId が指定したタスクのサブタスクでなければ 404。
+      operationId: updateTaskSubtask
+      parameters:
+        - $ref: '#/components/parameters/ProjectKey'
+        - $ref: '#/components/parameters/TaskSeq'
+        - $ref: '#/components/parameters/SubtaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubtaskUpdate'
+      responses:
+        '200':
+          description: 更新後のサブタスク
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subtask'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+    delete:
+      tags: [Tasks]
+      summary: サブタスクの削除
+      description: |
+        サブタスクを削除する。**元に戻せない**（画面からの削除と同じく、親タスクの変更履歴に削除したことだけが残る）。
+        API キーの持ち主がプロジェクトのメンバーでない場合は 403。
+        subtaskId が指定したタスクのサブタスクでなければ 404。
+      operationId: deleteTaskSubtask
+      parameters:
+        - $ref: '#/components/parameters/ProjectKey'
+        - $ref: '#/components/parameters/TaskSeq'
+        - $ref: '#/components/parameters/SubtaskId'
+      responses:
+        '204':
+          description: 削除した
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -693,6 +801,12 @@ components:
       required: true
       description: 'プロジェクト内連番（表示用 #N）。'
       schema: { type: integer, minimum: 1 }
+    SubtaskId:
+      name: subtaskId
+      in: path
+      required: true
+      description: サブタスクの id（サブタスク一覧・作成のレスポンスの id）。
+      schema: { type: string, format: uuid }
     ProjectKey:
       name: key
       in: path
@@ -1253,6 +1367,72 @@ components:
           description: 完了にした日時（done の間だけ値を持つ）
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+
+    SubtaskCreate:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: サブタスク名
+        assigneeMemberId:
+          type: string
+          format: uuid
+          nullable: true
+          description: 担当メンバー ID（GET /projects/{key}/members の id）。null で未割当
+        deadline:
+          type: string
+          format: date
+          nullable: true
+          description: 期限（YYYY-MM-DD）。null で期限なし
+        memo:
+          type: string
+          nullable: true
+          maxLength: 50000
+          description: メモ（Markdown）。null または空文字でメモなし
+        done:
+          type: boolean
+          description: 完了済みとして作るなら true（省略時 false）
+        flagCodes:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+          description: フラグコードの配列（GET /projects/{key}/flags の code）。プロジェクトに無いコードは無視される
+
+    SubtaskUpdate:
+      type: object
+      description: 送った項目だけ変わる。flagCodes は全置換
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: サブタスク名
+        assigneeMemberId:
+          type: string
+          format: uuid
+          nullable: true
+          description: 担当メンバー ID（GET /projects/{key}/members の id）。null で未割当
+        deadline:
+          type: string
+          format: date
+          nullable: true
+          description: 期限（YYYY-MM-DD）。null で期限なし
+        memo:
+          type: string
+          nullable: true
+          maxLength: 50000
+          description: メモ（Markdown）。null または空文字でメモなし
+        done:
+          type: boolean
+          description: true で完了、false で未完了に戻す
+        flagCodes:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+          description: フラグコードの配列（GET /projects/{key}/flags の code）。プロジェクトに無いコードは無視される
 
     Department:
       type: object
