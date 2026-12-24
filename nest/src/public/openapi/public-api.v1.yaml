@@ -461,6 +461,35 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /v1/projects/{key}/tasks/{seq}/subtasks:
+    get:
+      tags: [Tasks]
+      summary: タスクのサブタスク一覧
+      description: |
+        タスクのサブタスクを、画面と同じ並び順（position の昇順）で取得する。参照のみ。
+        担当者の表示名は assigneeMemberId をメンバー一覧（GET /projects/{key}/members）の id と、
+        フラグ名は flagCodes をフラグ一覧（GET /projects/{key}/flags）の code と突き合わせて解決する。
+        完了件数（例: 2/6）は done を数えて求める。サブタスクが無いタスクは空配列を返す。
+      operationId: listTaskSubtasks
+      parameters:
+        - $ref: '#/components/parameters/ProjectKey'
+        - $ref: '#/components/parameters/TaskSeq'
+      responses:
+        '200':
+          description: サブタスク一覧（並び順）
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Subtask'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /v1/tasks/search:
     get:
       tags: [Tasks]
@@ -1167,6 +1196,61 @@ components:
           format: uuid
           nullable: true
           description: 投稿者のメンバー ID（GET /projects/{key}/members の id）。削除済みメンバーは null
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    Subtask:
+      type: object
+      required:
+        [
+          id,
+          title,
+          done,
+          assigneeMemberId,
+          deadline,
+          flagCodes,
+          memo,
+          position,
+          completedAt,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: サブタスク名
+        done:
+          type: boolean
+          description: 完了なら true
+        assigneeMemberId:
+          type: string
+          format: uuid
+          nullable: true
+          description: 担当メンバー ID（GET /projects/{key}/members の id）。未割当は null
+        deadline:
+          type: string
+          format: date
+          nullable: true
+          description: 期限（YYYY-MM-DD）
+        flagCodes:
+          type: array
+          items: { type: string }
+          description: フラグコードの配列（GET /projects/{key}/flags の code）
+        memo:
+          type: string
+          nullable: true
+          description: メモ（Markdown）
+        position:
+          type: integer
+          description: 親タスク内の並び順（昇順が画面の表示順）
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 完了にした日時（done の間だけ値を持つ）
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
