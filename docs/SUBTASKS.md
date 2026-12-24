@@ -126,6 +126,7 @@
   - 権限は画面と同じく**プロジェクトメンバーだけ**（`ProjectAccessGuard` の書き込み判定。閲覧権だけなら 403）。
   - 内部の `SubtasksService.create / update / remove` を通すので、変更履歴・Slack / アプリ内通知・親完了時のガード（400）も画面と同じに効く。
   - 更新は部分更新（送った項目だけ変わる。`flagCodes` は全置換、担当・期限・メモは `null` で外す）。
+  - `flagCodes` にプロジェクトに無いコードがあれば 400（内部の処理は黙って無視するので、公開 API の入口で弾く。画面の動きは変えない）。
   - アーカイブ済みプロジェクトには作成だけできない（400）。更新・削除は通す（公開 API のタスクと同じ扱い）。
   - 削除は画面と同じく元に戻せない。並べ替えの API は未提供。
 - 実装: `PublicSubtasksController` → `SubtasksService`。入力は `public/dto/public-subtask-input.ts`（内部 DTO とは別に持ち、公開 API の契約を内部の変更から切り離す）。

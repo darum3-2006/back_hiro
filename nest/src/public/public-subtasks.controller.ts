@@ -15,6 +15,7 @@ import {
 import { ApiKeyGuard } from '../auth/api-key.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/jwt.strategy';
+import { FlagsService } from '../masters/flags.service';
 import { ProjectAccessGuard } from '../auth/project-access.guard';
 import { ProjectsService } from '../projects/projects.service';
 import { SubtasksService } from '../subtasks/subtasks.service';
@@ -37,6 +38,7 @@ export class PublicSubtasksController {
     private readonly projects: ProjectsService,
     private readonly tasks: TasksService,
     private readonly subtasks: SubtasksService,
+    private readonly flags: FlagsService,
   ) {}
 
   @Get()
@@ -60,6 +62,7 @@ export class PublicSubtasksController {
   ): Promise<PublicSubtask> {
     const { project, task } = await this.resolveTask(user, key, seq);
     this.assertNotArchived(project);
+    await this.assertFlagCodesExist(user.tenantId, project.id, dto.flagCodes);
     const created = await this.subtasks.create(
       user.tenantId,
       project.id,
@@ -80,6 +83,7 @@ export class PublicSubtasksController {
     @Body() dto: PublicUpdateSubtaskDto,
   ): Promise<PublicSubtask> {
     const { project, task } = await this.resolveTask(user, key, seq);
+    await this.assertFlagCodesExist(user.tenantId, project.id, dto.flagCodes);
     const updated = await this.subtasks.update(
       user.tenantId,
       project.id,
@@ -108,6 +112,23 @@ export class PublicSubtasksController {
     const project = await this.projects.findByKeyInTenant(user.tenantId, key);
     const task = await this.tasks.findBySeqInProject(user.tenantId, project.id, seq);
     return { project, task };
+  };
+
+  /**
+   * プロジェクトに無いフラグコードは 400。内部の処理は黙って無視するが、公開APIでは
+   * 送り間違いに気づけるよう入口で弾く（画面の動きは変えない）
+   */
+  private assertFlagCodesExist = async (
+    tenantId: string,
+    projectId: string,
+    flagCodes: string[] | undefined,
+  ): Promise<void> => {
+    if (!flagCodes || flagCodes.length === 0) return;
+    const known = new Set((await this.flags.listByProject(tenantId, projectId)).map((f) => f.code));
+    const unknown = flagCodes.filter((c) => !known.has(c));
+    if (unknown.length > 0) {
+      throw new BadRequestException(`存在しないフラグコードです: ${unknown.join(', ')}`);
+    }
   };
 
   /**

@@ -41,7 +41,7 @@ export class PublicCreateSubtaskDto {
   @IsBoolean()
   done?: boolean;
 
-  /** フラグコード（GET /projects/{key}/flags の code）。プロジェクトに無いコードは無視される */
+  /** フラグコード（GET /projects/{key}/flags の code）。プロジェクトに無いコードを含むと 400 */
   @IsOptional()
   @IsArray()
   @ArrayUnique()
