@@ -85,6 +85,37 @@ describe('PublicProjectsController', () => {
 
       expect(projects.listByTenant).toHaveBeenCalledWith('t1', null);
     });
+
+    it('KPI・工数の使う / 使わないと KPI の名前を返す（名前の未設定は null のまま）', async () => {
+      projects.listByTenant.mockResolvedValue([
+        {
+          ...activeProject,
+          kpi1Enabled: true,
+          kpi1Label: '削減見込み（時間/月）',
+          kpi2Enabled: true,
+          kpi2Label: null,
+          kpi3Enabled: false,
+          kpi3Label: '使わない KPI',
+          effortEnabled: true,
+        } as Project,
+      ]);
+
+      const [result] = await controller.list(admin);
+
+      expect(result).toEqual({
+        key: 'DEMO',
+        name: 'デモ',
+        description: null,
+        archived: false,
+        kpi1Enabled: true,
+        kpi1Label: '削減見込み（時間/月）',
+        kpi2Enabled: true,
+        kpi2Label: null,
+        kpi3Enabled: false,
+        kpi3Label: '使わない KPI',
+        effortEnabled: true,
+      });
+    });
   });
 
   describe('update', () => {

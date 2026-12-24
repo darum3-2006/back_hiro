@@ -851,7 +851,20 @@ components:
   schemas:
     Project:
       type: object
-      required: [key, name, description, archived]
+      required:
+        [
+          key,
+          name,
+          description,
+          archived,
+          kpi1Enabled,
+          kpi1Label,
+          kpi2Enabled,
+          kpi2Label,
+          kpi3Enabled,
+          kpi3Label,
+          effortEnabled,
+        ]
       properties:
         key:
           type: string
@@ -865,6 +878,31 @@ components:
         archived:
           type: boolean
           description: アーカイブ済みか（一覧は非アーカイブのみ返す）
+        kpi1Enabled:
+          type: boolean
+          description: タスクの KPI1 を使うか（false でもタスクの kpi1 は読み書きできる。画面に出さないだけ）
+        kpi1Label:
+          type: string
+          nullable: true
+          description: KPI1 の名前（null なら画面では仮の名前「KPI1」で表示）
+          example: 削減見込み（時間/月）
+        kpi2Enabled:
+          type: boolean
+          description: タスクの KPI2 を使うか
+        kpi2Label:
+          type: string
+          nullable: true
+          description: KPI2 の名前（null なら「KPI2」）
+        kpi3Enabled:
+          type: boolean
+          description: タスクの KPI3 を使うか
+        kpi3Label:
+          type: string
+          nullable: true
+          description: KPI3 の名前（null なら「KPI3」）
+        effortEnabled:
+          type: boolean
+          description: タスクの計画工数・実績工数を使うか
 
     ProjectCreate:
       type: object
