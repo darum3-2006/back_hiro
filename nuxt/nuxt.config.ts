@@ -50,6 +50,17 @@ export default defineNuxtConfig({
     },
   },
 
+  // 画面で使うアイコンを JS に同梱する。既定では画面が動き出してから
+  // lucide.json を通信で取りに行くため、遅い回線ではアイコンが 1 往復分遅れて出る。
+  // scan はソースに書かれた `i-lucide-xxx` などの文字列を集める（Nuxt UI 自身が使う
+  // 既定のアイコンは Nuxt UI が足す）。名前を文字列の組み立てで作るアイコンは拾えない
+  // ので、そうしたアイコンを足したときは icons に名前を書き足すこと。
+  icon: {
+    clientBundle: {
+      scan: true,
+    },
+  },
+
   compatibilityDate: '2025-01-15',
 
   eslint: {
